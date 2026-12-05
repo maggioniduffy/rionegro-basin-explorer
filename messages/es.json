@@ -578,6 +578,26 @@
       "date": "Fecha del pronóstico",
       "exceeds": "{value} · límite superado"
     },
+    "reservoir": {
+      "screening": "Esta evaluación preliminar en estado estacionario anual usa la carga de fósforo configurada. El escenario de caudal seleccionado no afecta el resultado. El modelo no se calibró con datos de monitoreo de {lake}.",
+      "predicted": "Fósforo total estimado en el embalse",
+      "range": "{min}–{max} µg/L",
+      "classes": "Estados tróficos según la OCDE · extremo inferior: {min} · extremo superior: {max}",
+      "model": "Modelo de límites fijos y estados tróficos de la OCDE (1982)",
+      "load": "Carga anual de fósforo total que entra al embalse",
+      "tonnesPerYear": "t/año",
+      "inflow": "Aporte anual de agua",
+      "inflowValue": "{annual} m³/año (caudal medio de {mean} m³/s)",
+      "inflowSource": "Reanálisis GloFAS v4 a través de Open-Meteo Flood API, del {from} al {to}",
+      "unavailable": "No disponible",
+      "trophic": {
+        "ultraOligotrophic": "Ultraoligotrófico",
+        "oligotrophic": "Oligotrófico",
+        "mesotrophic": "Mesotrófico",
+        "eutrophic": "Eutrófico",
+        "hypereutrophic": "Hipereutrófico"
+      }
+    },
     "settings": {
       "title": "Ajustes del modelo",
       "assumption": "supuesto",

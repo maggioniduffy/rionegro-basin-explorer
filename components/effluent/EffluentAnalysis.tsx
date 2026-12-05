@@ -10,6 +10,7 @@ import { EffluentInputs } from "@/components/effluent/EffluentInputs";
 import { EffluentFacts } from "@/components/effluent/EffluentFacts";
 import { EffluentFlowChart } from "@/components/effluent/EffluentFlowChart";
 import { EffluentScenarios } from "@/components/effluent/EffluentScenarios";
+import { EffluentSanRoque } from "@/components/effluent/EffluentSanRoque";
 import { EffluentWhenToDischarge } from "@/components/effluent/EffluentWhenToDischarge";
 import { EffluentRunProvider } from "@/components/effluent/EffluentRunProvider";
 import { EffluentUrlSync } from "@/components/effluent/EffluentUrlSync";
@@ -59,6 +60,7 @@ function Body() {
             <EffluentProfiles />
             <EffluentScenarios />
             <EffluentWhenToDischarge />
+            <EffluentSanRoque />
             <EffluentFlowChart />
             <EffluentAssumptions />
           </div>

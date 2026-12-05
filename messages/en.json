@@ -578,6 +578,26 @@
       "date": "Forecast date",
       "exceeds": "{value} · exceeded"
     },
+    "reservoir": {
+      "screening": "This annual steady-state screening uses the configured phosphorus load. The flow scenario selector does not affect it, and the model has not been calibrated against monitoring data from {lake}.",
+      "predicted": "Predicted total phosphorus in the reservoir",
+      "range": "{min}–{max} µg/L",
+      "classes": "OECD trophic classes · lower end: {min} · upper end: {max}",
+      "model": "OECD (1982) fixed-boundary model and trophic classes",
+      "load": "Annual total phosphorus load into the reservoir",
+      "tonnesPerYear": "t/yr",
+      "inflow": "Annual inflow",
+      "inflowValue": "{annual} m³/yr ({mean} m³/s mean)",
+      "inflowSource": "GloFAS v4 reanalysis via Open-Meteo Flood API, {from} to {to}",
+      "unavailable": "Not available",
+      "trophic": {
+        "ultraOligotrophic": "Ultra-oligotrophic",
+        "oligotrophic": "Oligotrophic",
+        "mesotrophic": "Mesotrophic",
+        "eutrophic": "Eutrophic",
+        "hypereutrophic": "Hypereutrophic"
+      }
+    },
     "settings": {
       "title": "Model settings",
       "assumption": "assumption",

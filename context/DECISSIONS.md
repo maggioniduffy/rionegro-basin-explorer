@@ -82,6 +82,14 @@ hackathon (12–13 Nov 2026).
   grid (`paramsWithLevels`, shared by the profile band and the fact cards). A profile reach opens the map with
   `?reach=` + `?ef=`; in effluent mode the map now fits to a selected reach (`EffluentFit`). The page's model text
   follows the code (`hydraulics.ts`), not the phase file's shorthand.
+- **When to discharge (E1.W, 2026-12-05).** Admissible BOD₅/coliform concentration per forecast day at p25 / median
+  / p75 flow (90 memoised runs, ~76 ms), compared with the treated effluent (after removal %). Same run and
+  `scenarioFor` as the scenario table; no extra fetch.
+- **San Roque section (E1.6, 2026-12-05).** Annual inflow = the `san-roque-inflow` gauge's stored GloFAS v4 mean
+  (1997-01-01–2022-07-31): 6.40 m³/s, 22 % above ILEC's 5.25 m³/s and below the 8.93 m³/s sum of HydroRIVERS
+  in-reaches. With ILEC's 190 t/yr TP, OECD gives 236–339 µg/L over the 0.1–1.1 yr residence range, hypereutrophic at
+  both ends. Annual steady state: the section ignores the scenario selector and says so; no effluent TP input (no
+  sourced value).
 
 ## Map UI compact (2026-10-24, branch `map-ui-compact`)
 
