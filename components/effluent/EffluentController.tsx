@@ -4,6 +4,7 @@ import type { FilterSpecification } from "@maplibre/maplibre-gl-style-spec";
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import { useEffect } from "react";
 import { useRegion } from "@/components/RegionProvider";
+import { EffluentParticles } from "@/components/effluent/EffluentParticles";
 import { hasEffluent, reachStatus } from "@/lib/effluent/overlay";
 import { getEffluentRegion } from "@/lib/effluent/registry";
 import type { EffluentNet } from "@/lib/effluent/schema";
@@ -266,5 +267,10 @@ export function EffluentController({ map }: { map: MapLibreMap | null }) {
     };
   }, [map, region, reach, theme]);
 
-  return null;
+  return map &&
+    region === "cba" &&
+    hasEffluent(region) &&
+    run.status !== "off" ? (
+    <EffluentParticles map={map} run={run} before={PLUME_LAYER_ID} />
+  ) : null;
 }

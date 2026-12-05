@@ -117,6 +117,16 @@ hackathon (12–13 Nov 2026).
   reach 61476495) become gaps. Bajo Grande run: 11 reaches drawn, a 5-reach gap of 31.8 of 143.4 model km where
   particles respawn. Follow-up: after a `lines`/`export` rerun, loosen the step's fixed Bajo Grande gap check and the
   2-id allow-list.
+- **Plume particles on the map (E1.F, F.2–F.3, 2026-12-05).** The `nqn` particle layer gained a caller palette and a
+  centreline-track mode (`lib/flow/tracks.ts`: downstream-ordered reaches, successor handoff carrying the leftover
+  time, seeded length-weighted respawn upstream at gaps, per-sample trail colour); with no options `nqn` takes the
+  old path unchanged (reviewed). In cba effluent mode 500 particles run under the plume, coloured by the plume's own
+  within/exceeds classes (`reachStatus`), at the run's `velocityMs` × 600 (display factor, stated in the legend only
+  while particles are drawn). Reaches without tracks or with non-positive speed are gaps. Static plume alone with
+  reduced motion (no paused layer: effluent mode has no play control), no WebGL2, a failed tracks fetch or no tracked
+  reach. Follow-ups: "cba" is hard-coded in `EffluentController`/the particles gate (move to the effluent config if a
+  second region gets a net); particle visibility under the 80 % plume to judge in a browser; flow mode and effluent
+  mode both mount on the map, but flow content exists only for `nqn`.
 
 ## Map UI compact (2026-10-24, branch `map-ui-compact`)
 

@@ -816,7 +816,8 @@
       "outfall": "Outfall",
       "exceeds": "Exceeds a threshold",
       "within": "Plume within thresholds",
-      "note": "Screening model, not calibrated."
+      "note": "Screening model, not calibrated.",
+      "particlePlayback": "Particles move at the modelled velocity × {factor}"
     }
   },
   "menu": {

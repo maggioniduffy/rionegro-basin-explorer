@@ -19,6 +19,7 @@ export interface CentrelineReach {
   gapAfter: boolean;
 }
 
+/** Supply reaches in downstream order so a handoff can only link to a later reach. */
 export interface TrackReachMotion {
   id: number;
   lengthM: number;
