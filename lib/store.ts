@@ -131,6 +131,9 @@ interface MapState {
    * flow mode and the other way round.
    */
   effluent: EffluentUrl | null;
+  /** Whether the map has an active effluent particle scene. */
+  effluentParticlesActive: boolean;
+  setEffluentParticlesActive: (active: boolean) => void;
   /**
    * The reach under the last map click (not in the URL), so "Simulate a discharge here" works
    * from a river or stream panel. Any selection clears it; the click sets it afterwards.
@@ -225,6 +228,13 @@ export const useMapStore = create<MapState>()((set) => ({
   lastClick: null,
   setLastClick: (lastClick) => set({ lastClick }),
   effluent: null,
+  effluentParticlesActive: false,
+  setEffluentParticlesActive: (effluentParticlesActive) =>
+    set((s) =>
+      s.effluentParticlesActive === effluentParticlesActive
+        ? s
+        : { effluentParticlesActive },
+    ),
   clickedReachId: null,
   setClickedReachId: (clickedReachId) => set({ clickedReachId }),
   enterEffluent: (reach, opts) =>

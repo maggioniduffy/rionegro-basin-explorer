@@ -90,7 +90,7 @@ These two values are still unverified, so the config keeps them as null or label
 - [x] E1.H _(stretch)_ Historical runs over the GloFAS reanalysis on the analysis page: per month, % of days below the DO threshold and admissible-load percentiles
 - [x] E1.W _(stretch)_ "When to discharge" on the analysis page: admissible load per forecast day (p25/median/p75), from the screening model, not ML
 - [x] E1.R _(optional)_ Gauge level → flow through the colleague's H‑Q curves (needs their parameters and permission; the report authors join the team, 2026-10-30): a "Measured level" scenario in the panel, GloFAS vs gauge on the analysis page
-- [ ] E1.F _(final, spike first)_ Flow particles coloured by concentration, on a net derived from reach centrelines
+- [x] E1.F _(final, spike first)_ Flow particles coloured by concentration, on a net derived from reach centrelines
 - [ ] Gate (orchestration.md §6) and PR
 
 Order: E1.0 → E1.5 and E1.7 are the MVP (target 8 Nov), then E1.H / E1.W / E1.6 / E1.R, gate by 11 Nov. E1.F
@@ -140,6 +140,10 @@ screening model and no monitoring data, ML would only learn the model back.
       map panel and the page (2.00 m ≈ 42 m³/s at Centro Cívico; out-of-range and no-flow warnings; disabled for an
       outfall above San Roque; `?ef=` with `sl` survives a reload), "Historical runs" chart and table; EN and ES;
       light theme; `/rionegro/effluents` 404.
+- [ ] Browser check E1.F particles on `/cordoba?ef=61477479` (branch `phase-e1f-particles`): particles along the
+      plume at close zoom (bends, tile seams), grey/red matching the plume, respawn after the 32 km gap below Bajo
+      Grande, visible enough under the plume in light and dark themes, legend line only while particles show, reduced
+      motion → static plume, fast input changes, a phone at ≥ 30 fps while panning; `/rionegro` flow mode unchanged.
 
 ## Follow-ups
 

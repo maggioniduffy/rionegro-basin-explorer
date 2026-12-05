@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import { hasEffluent } from "@/lib/effluent/overlay";
+import { EFFLUENT_PLAYBACK_FACTOR } from "@/lib/effluent/particles";
 import { useRegion } from "@/components/RegionProvider";
 import { hasCourseFill } from "@/lib/map/config";
 import {
@@ -40,6 +41,7 @@ export function Swatch({
 function EffluentLegend() {
   const t = useTranslations("effluent.legend");
   const colors = EFFLUENT_COLORS[useMapStore((s) => s.theme)];
+  const particlesActive = useMapStore((s) => s.effluentParticlesActive);
   return (
     <div className="flex flex-col gap-1.5">
       <h2 className="font-medium">{t("title")}</h2>
@@ -67,6 +69,11 @@ function EffluentLegend() {
         </li>
       </ul>
       <p className="text-muted text-xs">{t("note")}</p>
+      {particlesActive && (
+        <p className="text-muted text-xs">
+          {t("particlePlayback", { factor: EFFLUENT_PLAYBACK_FACTOR })}
+        </p>
+      )}
     </div>
   );
 }

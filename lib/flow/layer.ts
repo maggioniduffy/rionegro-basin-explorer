@@ -12,7 +12,7 @@ import type { FlowNetPub } from "./net-pub-schema";
 import {
   createNetParticles,
   createParticles,
-  fillSegments,
+  fillSegments as fillSpeedSegments,
   FLOW_VERTEX_FLOATS,
   hashSeed,
   mulberry32,
@@ -20,8 +20,17 @@ import {
   stepParticles,
   type NetParticleState,
   type ParticleState,
+  type ParticleTrail,
 } from "./particles";
 import type { FlowSection } from "./schema";
+import {
+  createTrackParticles,
+  fillTrackSegments,
+  stepTrackParticles,
+  type CentrelineTracks,
+  type TrackColor,
+  type TrackParticleState,
+} from "./tracks";
 
 export const FLOW_LAYER_ID = "flow-particles";
 /** Insert before this layer: above reaches-*, below the dams and localities. */
@@ -41,19 +50,39 @@ declare global {
   }
 }
 
-export interface FlowController {
-  /**
-   * Seeds the particles from the section id; null clears the layer. With a net they run on
-   * its network (branches, reservoir drift); without one, or if the net seeds none, on the
-   * section's track as in F1.
-   */
-  setSection(section: FlowSection | null, net?: FlowNetPub | null): void;
+interface PlaybackController {
   setPlaying(playing: boolean): void;
   setSpeed(multiplier: number): void;
   /** Advances n fixed 1/60 s steps whether or not playing, then repaints (e2e). */
   step(frames: number): void;
   /** True while the layer asks the map for continuous repaints. */
   isAnimating(): boolean;
+}
+
+export interface FlowController extends PlaybackController {
+  /**
+   * Seeds the particles from the section id; null clears the layer. With a net they run on
+   * its network (branches, reservoir drift); without one, or if the net seeds none, on the
+   * section's track as in F1.
+   */
+  setSection(section: FlowSection | null, net?: FlowNetPub | null): void;
+}
+
+export interface TrackFlowController extends PlaybackController {
+  /** Seeds a track scene. Pass null to clear it. */
+  setTracks(
+    scene: {
+      tracks: CentrelineTracks;
+      seed: number;
+      colorAt: TrackColor;
+    } | null,
+  ): void;
+}
+
+export interface TrackFlowOptions {
+  particleCount: number;
+  /** Nonempty RGB palette, channels in [0, 1], evenly spaced over scalar values [0, 1]. */
+  palette: readonly (readonly [number, number, number])[];
 }
 
 const VERTEX = `#version 300 es
@@ -103,6 +132,31 @@ void main() {
 }
 `;
 
+function paletteVertex(size: number): string {
+  return `#version 300 es
+precision highp float;
+uniform mat4 u_matrix;
+uniform float u_opacity;
+uniform float u_point_size;
+uniform vec3 u_colors[${size}];
+in vec2 a_pos;
+in float a_speed;
+in float a_alpha;
+out vec3 v_color;
+out float v_alpha;
+
+void main() {
+  gl_Position = u_matrix * vec4(a_pos, 0.0, 1.0);
+  gl_PointSize = u_point_size;
+  float at = clamp(a_speed, 0.0, 1.0) * float(${size - 1});
+  int lo = int(at);
+  int hi = min(lo + 1, ${size - 1});
+  v_color = mix(u_colors[lo], u_colors[hi], fract(at));
+  v_alpha = a_alpha * u_opacity;
+}
+`;
+}
+
 function compile(
   gl: WebGL2RenderingContext,
   type: number,
@@ -119,8 +173,8 @@ function compile(
   return shader;
 }
 
-function link(gl: WebGL2RenderingContext): WebGLProgram {
-  const vs = compile(gl, gl.VERTEX_SHADER, VERTEX);
+function link(gl: WebGL2RenderingContext, vertex: string): WebGLProgram {
+  const vs = compile(gl, gl.VERTEX_SHADER, vertex);
   const fs = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
   const program = gl.createProgram()!;
   gl.attachShader(program, vs);
@@ -165,7 +219,25 @@ interface GlState {
 export function createFlowLayer(): {
   layer: CustomLayerInterface;
   controller: FlowController;
+};
+export function createFlowLayer(options: TrackFlowOptions): {
+  layer: CustomLayerInterface;
+  controller: TrackFlowController;
+};
+export function createFlowLayer(options?: TrackFlowOptions): {
+  layer: CustomLayerInterface;
+  controller: FlowController | TrackFlowController;
 } {
+  if (options && options.palette.length === 0)
+    throw new RangeError("Track palette must have at least one colour");
+  // Keep the scalar attribute active even for a solid-colour palette.
+  const palette =
+    options?.palette.length === 1
+      ? [options.palette[0]!, options.palette[0]!]
+      : options?.palette;
+  const particleCount = options?.particleCount ?? FLOW_PARTICLES;
+  if (!Number.isSafeInteger(particleCount) || particleCount < 0)
+    throw new RangeError("Particle count must be a nonnegative integer");
   let map: MapLibreMap | null = null;
   let glState: GlState | null = null;
   let track: Track | null = null;
@@ -173,25 +245,36 @@ export function createFlowLayer(): {
   // Mercator origin the particle positions are relative to (the track's, or the network's).
   let originX = 0;
   let originY = 0;
-  let particles: ParticleState | null = null;
+  let particles: ParticleTrail | null = null;
   let rng: (() => number) | null = null;
   let playing = false;
   let multiplier = 1;
   let animating = false;
   let lastT: number | null = null;
 
-  const maxLineVerts = FLOW_PARTICLES * (FLOW_TRAIL - 1) * 2;
+  const maxLineVerts = particleCount * (FLOW_TRAIL - 1) * 2;
   const lineData = new Float32Array(maxLineVerts * FLOW_VERTEX_FLOATS);
-  const pointData = new Float32Array(FLOW_PARTICLES * FLOW_VERTEX_FLOATS);
+  const pointData = new Float32Array(particleCount * FLOW_VERTEX_FLOATS);
   const matrix64 = new Float64Array(16);
   const matrix32 = new Float32Array(16);
   const colors = new Float32Array(
-    FLOW_COLOR_STOPS.flatMap((s) => {
-      const n = parseInt(s.hex.slice(1), 16);
-      return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-    }),
+    palette
+      ? palette.flat()
+      : FLOW_COLOR_STOPS.flatMap((s) => {
+          const n = parseInt(s.hex.slice(1), 16);
+          return [
+            ((n >> 16) & 255) / 255,
+            ((n >> 8) & 255) / 255,
+            (n & 255) / 255,
+          ];
+        }),
   );
   const stopAt = new Float32Array(FLOW_COLOR_STOPS.map((s) => s.at));
+  const vertex = palette ? paletteVertex(palette.length) : VERTEX;
+  const fillSegments: (state: ParticleTrail, data: Float32Array) => number =
+    options
+      ? (state, data) => fillTrackSegments(state as TrackParticleState, data)
+      : fillSpeedSegments;
 
   const repaint = () => map?.triggerRepaint();
 
@@ -200,7 +283,7 @@ export function createFlowLayer(): {
     if (!document.hidden && playing) repaint();
   };
 
-  function advance(dt: number) {
+  function advanceSection(dt: number) {
     if (!particles || !rng) return;
     if (network)
       stepNetParticles(
@@ -210,10 +293,54 @@ export function createFlowLayer(): {
         multiplier,
         rng,
       );
-    else if (track) stepParticles(particles, track, dt, multiplier, rng);
+    else if (track)
+      stepParticles(particles as ParticleState, track, dt, multiplier, rng);
   }
 
-  const controller: FlowController = {
+  const advance = options
+    ? (dt: number) => {
+        if (particles)
+          stepTrackParticles(particles as TrackParticleState, dt, multiplier);
+      }
+    : advanceSection;
+
+  const playback: PlaybackController = {
+    setPlaying(value) {
+      playing = value;
+      lastT = null;
+      if (value) repaint();
+    },
+    setSpeed(value) {
+      multiplier = value;
+    },
+    step(frames) {
+      for (let i = 0; i < frames; i++) advance(FRAME_S);
+      repaint();
+    },
+    isAnimating: () => animating,
+  };
+
+  const trackController: TrackFlowController = {
+    ...playback,
+    setTracks(scene) {
+      lastT = null;
+      const trackParticles = scene
+        ? createTrackParticles(
+            scene.tracks,
+            particleCount,
+            scene.seed,
+            scene.colorAt,
+          )
+        : null;
+      particles = trackParticles?.count ? trackParticles : null;
+      originX = scene?.tracks.originX ?? 0;
+      originY = scene?.tracks.originY ?? 0;
+      repaint();
+    },
+  };
+
+  const sectionController: FlowController = {
+    ...playback,
     setSection(section, net) {
       lastT = null;
       network = null;
@@ -248,20 +375,8 @@ export function createFlowLayer(): {
       }
       repaint();
     },
-    setPlaying(value) {
-      playing = value;
-      lastT = null;
-      if (value) repaint();
-    },
-    setSpeed(value) {
-      multiplier = value;
-    },
-    step(frames) {
-      for (let i = 0; i < frames; i++) advance(FRAME_S);
-      repaint();
-    },
-    isAnimating: () => animating,
   };
+  const controller = options ? trackController : sectionController;
 
   function bindAttribs(gl: WebGL2RenderingContext, program: WebGLProgram) {
     const stride = FLOW_VERTEX_FLOATS * 4;
@@ -298,7 +413,7 @@ export function createFlowLayer(): {
 
     onAdd(m, gl) {
       map = m;
-      const program = link(gl);
+      const program = link(gl, vertex);
       const lines = makeStream(gl, program, lineData.byteLength);
       const points = makeStream(gl, program, pointData.byteLength);
       glState = {

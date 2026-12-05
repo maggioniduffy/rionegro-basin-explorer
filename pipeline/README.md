@@ -974,6 +974,35 @@ reach; unnamed pieces and same-name pieces are kept. Needs `lines/lines.parquet`
 (fails if missing). `report.json` adds `pieces` (total, kept, droppedByName, droppedByLine,
 reachesWithPieces) and the check `pieceIdsExistInLines`.
 
+### `npm run pipeline:effluent-tracks -- --region <id>`
+
+Builds downstream-oriented effluent particle runs in the `effluent-tracks/1` format. Requires the
+region's effluent config and net, plus `tiles/reaches.geojson`, `river-lines/course.parquet`,
+`rivers/reaches.parquet` and `lines/lines.parquet` under `data/work/<id>/`. Rerun after
+`pipeline:lines`, `pipeline:river-lines`, `pipeline:export` and `pipeline:effluent-net` have rebuilt the inputs.
+Run with `nice -n 10` for local generation. The step caps DuckDB at 2 GB and two threads.
+
+The step first matches the net's kept IDs against the export's `piece` property. The 13 October
+Córdoba geometry is allowed to omit exactly `aprhi:2398:0#0` and `aprhi:958:0#0`. Both are listed
+with their reach IDs and contribute no coordinates. An unexpected mismatch fails before writing an asset.
+
+Runs follow the lake-clipped display geometry. Only parts at exact, unambiguous shared endpoints
+within a reach are joined. Named course order determines direction from adjacent pieces, with order
+zero at the mouth. Other chains follow the HydroRIVERS linear reference, with its upstream end
+farther from the next reach. The endpoints are projected onto their own model reach and the
+downstream distances divided by that reach's length to obtain `startFrac` and `endFrac`. Where
+course direction disagrees with the model projections, fractions come from distance along the reach's
+kept pieces on that course, in downstream order, measured on the original lines before clipping.
+Ambiguous parts and gaps stay out of the asset. Douglas–Peucker simplification in the local metric
+Albers projection retains display vertices within a 5 m tolerance before rounding to five decimal places.
+
+Writes `public/effluent/<id>/tracks.json` for lazy loading when the minified payload exceeds 60 KB
+(the Córdoba pilot), otherwise `regions/<id>/effluent-tracks.json` for import. The asset records
+the input paths and mtimes. Its bytes repeat when the inputs and their mtimes are unchanged.
+`data/work/<id>/effluent-tracks/report.json` records the ID matches, dropped parts, coverage, the
+percentage of emitted runs whose direction agrees with the HydroRIVERS endpoint projections, the
+Bajo Grande path and gaps, and the file, minified and gzip sizes.
+
 ### `npm run pipeline:effluent-history -- --region cba`
 
 Uses the gauge cells in `regions/cba/effluent-net.json` to download GloFAS v4 daily discharge from the

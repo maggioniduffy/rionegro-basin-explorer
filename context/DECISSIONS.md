@@ -107,6 +107,26 @@ hackathon (12–13 Nov 2026).
   (stated in the caption). The section ignores the scenario selector and the measured level. Bajo Grande at the
   default inputs: DO below 5 mg/L on ~79 % of August days, ~74 % in June and July. Follow-up: the step accepts only
   `cba` in code (`z.literal("cba")`); make it config-driven if another region gets an effluent net.
+- **Plume particle tracks (E1.F, F.1, 2026-12-05).** Spike verdict: go-reduced pilot (reuse the `nqn` WebGL particle
+  renderer on centrelines, colour from the effluent run). `pipeline:effluent-tracks` orients the kept display pieces
+  of `data/work/cba/tiles/reaches.geojson` (13 Oct geometry, copied from the main checkout; no pipeline rerun) along
+  named courses or exact endpoint chains, fractions by HydroRIVERS linear referencing, Douglas–Peucker 5 m, 5
+  decimals → `public/effluent/cba/tracks.json` (237 KB minified, 62 KB gzip, committed, not in
+  `content/versions.json`). 138 reaches, 336 runs, 99.1 % agree with HydroRIVERS direction, 7 ambiguous parts
+  dropped. Owner: the 2 kept pieces missing from that geometry (`aprhi:2398:0#0` reach 61473035, `aprhi:958:0#0`
+  reach 61476495) become gaps. Bajo Grande run: 11 reaches drawn, a 5-reach gap of 31.8 of 143.4 model km where
+  particles respawn. Follow-up: after a `lines`/`export` rerun, loosen the step's fixed Bajo Grande gap check and the
+  2-id allow-list.
+- **Plume particles on the map (E1.F, F.2–F.3, 2026-12-05).** The `nqn` particle layer gained a caller palette and a
+  centreline-track mode (`lib/flow/tracks.ts`: downstream-ordered reaches, successor handoff carrying the leftover
+  time, seeded length-weighted respawn upstream at gaps, per-sample trail colour); with no options `nqn` takes the
+  old path unchanged (reviewed). In cba effluent mode 500 particles run under the plume, coloured by the plume's own
+  within/exceeds classes (`reachStatus`), at the run's `velocityMs` × 600 (display factor, stated in the legend only
+  while particles are drawn). Reaches without tracks or with non-positive speed are gaps. Static plume alone with
+  reduced motion (no paused layer: effluent mode has no play control), no WebGL2, a failed tracks fetch or no tracked
+  reach. Follow-ups: "cba" is hard-coded in `EffluentController`/the particles gate (move to the effluent config if a
+  second region gets a net); particle visibility under the 80 % plume to judge in a browser; flow mode and effluent
+  mode both mount on the map, but flow content exists only for `nqn`.
 
 ## Map UI compact (2026-10-24, branch `map-ui-compact`)
 

@@ -816,7 +816,8 @@
       "outfall": "Punto de vertido",
       "exceeds": "Supera un umbral",
       "within": "Pluma dentro de los umbrales",
-      "note": "Modelo de screening, sin calibrar."
+      "note": "Modelo de screening, sin calibrar.",
+      "particlePlayback": "Las partículas se mueven a la velocidad modelada × {factor}"
     }
   },
   "menu": {

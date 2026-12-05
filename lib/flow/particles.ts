@@ -146,12 +146,17 @@ export function stepParticles(
 /** Floats per vertex written by fillSegments: x, y, speed, alpha. */
 export const FLOW_VERTEX_FLOATS = 4;
 
+export type ParticleTrail = Pick<
+  ParticleState,
+  "count" | "trail" | "head" | "v" | "age"
+>;
+
 /**
  * Writes line-segment vertices (x, y, speed, alpha) for every consecutive trail pair, oldest
  * to newest, alpha rising to 1 at the head. Returns the vertex count; out must hold
  * count x (FLOW_TRAIL - 1) x 2 x 4 floats.
  */
-export function fillSegments(state: ParticleState, out: Float32Array): number {
+export function fillSegments(state: ParticleTrail, out: Float32Array): number {
   let w = 0;
   for (let p = 0; p < state.count; p++) {
     const v = state.v[p]!;
