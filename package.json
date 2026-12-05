@@ -40,6 +40,7 @@
     "seed": "tsx --env-file=.env.local scripts/seed.ts",
     "pipeline:effluent-history": "tsx pipeline/steps/effluent-history.ts",
     "pipeline:effluent-net": "tsx pipeline/steps/effluent-net.ts",
+    "pipeline:effluent-tracks": "tsx pipeline/steps/effluent-tracks.ts",
     "pipeline:subbasins": "tsx pipeline/steps/subbasins.ts",
     "pipeline:ign-gate": "tsx pipeline/steps/ign-gate.ts",
     "pipeline:basin-gate": "tsx pipeline/steps/basin-gate.ts",
