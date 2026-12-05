@@ -1,8 +1,10 @@
 import { z } from "zod";
 import type { RegionId } from "@/regions";
 import cbaConfig from "@/regions/cba/effluent.config.json";
+import cbaHistory from "@/regions/cba/effluent-history.json";
 import cbaNet from "@/regions/cba/effluent-net.json";
 import {
+  effluentHistorySchema,
   parseEffluentConfig,
   parseEffluentNet,
   parseNetPieces,
@@ -46,6 +48,16 @@ const REGIONS: Partial<Record<RegionId, EffluentRegion>> = {
 
 export function getEffluentRegion(id: RegionId): EffluentRegion | null {
   return REGIONS[id] ?? null;
+}
+
+const HISTORY: Partial<
+  Record<RegionId, z.infer<typeof effluentHistorySchema>>
+> = {
+  cba: effluentHistorySchema.parse(cbaHistory),
+};
+
+export function getEffluentHistory(id: RegionId) {
+  return HISTORY[id] ?? null;
 }
 
 /** A measured level is applicable only to a reach driven by its own gauge. */

@@ -578,6 +578,19 @@
       "date": "Fecha del pronóstico",
       "exceeds": "{value} · límite superado"
     },
+    "history": {
+      "title": "Simulaciones históricas",
+      "chartTitle": "Proporción estimada de días fuera de cada umbral",
+      "chartDescription": "Proporción de días por mes del año. Abrí la tabla de resultados mensuales para ver los valores y las concentraciones admisibles de DBO₅.",
+      "belowDO": "Días por debajo del umbral de OD",
+      "aboveColiform": "Días por encima del umbral de coliformes",
+      "table": "Resultados mensuales y DBO₅ admisible",
+      "month": "Mes",
+      "admissibleP10": "Caudal p10",
+      "admissibleP50": "Caudal p50",
+      "admissibleP90": "Caudal p90",
+      "caption": "Reanálisis GloFAS v4, 1997–2022 (<provider>Open‑Meteo</provider>). La proporción estimada es la fracción de 19 percentiles mensuales de caudal con igual peso (p5–p95, cada uno representa cerca del 5% de los días) en los que no se cumple el umbral. Este modelo de evaluación preliminar no usa aprendizaje automático. Ajusta caudales naturales del río, que pueden diferir de los caudales reales afectados por la operación de las presas."
+    },
     "reservoir": {
       "screening": "Esta evaluación preliminar en estado estacionario anual usa la carga de fósforo configurada. El escenario de caudal seleccionado no afecta el resultado. El modelo no se calibró con datos de monitoreo de {lake}.",
       "predicted": "Fósforo total estimado en el embalse",

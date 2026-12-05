@@ -13,6 +13,7 @@ import { EffluentLevelCompare } from "@/components/effluent/EffluentLevelCompare
 import { EffluentScenarios } from "@/components/effluent/EffluentScenarios";
 import { EffluentSanRoque } from "@/components/effluent/EffluentSanRoque";
 import { EffluentWhenToDischarge } from "@/components/effluent/EffluentWhenToDischarge";
+import { EffluentHistory } from "@/components/effluent/EffluentHistory";
 import { EffluentRunProvider } from "@/components/effluent/EffluentRunProvider";
 import { EffluentUrlSync } from "@/components/effluent/EffluentUrlSync";
 import { Icon } from "@/components/Icon";
@@ -65,6 +66,7 @@ function Body() {
             <EffluentLevelCompare />
             <EffluentWhenToDischarge />
             <EffluentSanRoque />
+            <EffluentHistory />
             <EffluentFlowChart />
             <EffluentAssumptions />
           </div>

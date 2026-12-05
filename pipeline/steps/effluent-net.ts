@@ -30,6 +30,10 @@ import readline from "node:readline";
 import * as prettier from "prettier";
 import { limitResources, lit, openDb } from "../lib/duckdb";
 import { upstreamIndex, upstreamSet } from "../lib/graph";
+import {
+  fetchDailyDischarge,
+  type FloodResponse,
+} from "../lib/open-meteo-flood";
 import { OUT_DIR, REGION_ID, regionFile, rel, workPath } from "../lib/paths";
 import { writeReport } from "../lib/report";
 import { selectPieces, type PieceRow } from "./effluent-pieces";
@@ -37,10 +41,6 @@ import { selectPieces, type PieceRow } from "./effluent-pieces";
 const STEP = "effluent-net";
 const CLIMATOLOGY_FROM = "1984-01-01";
 const CLIMATOLOGY_TO = "2022-07-31";
-const FLOOD_API = "https://flood-api.open-meteo.com/v1/flood";
-const FETCH_TIMEOUT_MS = 60_000;
-const RATE_LIMIT_WAIT_S = 65;
-const RATE_LIMIT_RETRIES = 3;
 // The API returns nulls before 1997-01-01 for these cells (probe 2026-10-29: 9,343 non-null days to 2022-07-31).
 const MIN_CLIMATOLOGY_DAYS = 9_000;
 const MAX_FILE_BYTES = 300_000;
@@ -73,14 +73,7 @@ interface Reach {
   river: string | null;
   stream: string | null;
 }
-interface FloodResponse {
-  latitude: number;
-  longitude: number;
-  daily: { time: string[]; river_discharge: (number | null)[] };
-}
-
 const round = (x: number, digits: number) => Number(x.toFixed(digits));
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function readConfig(): Promise<EffluentConfig> {
   const file = regionFile("effluent.config.json");
@@ -168,69 +161,6 @@ async function readPieces(): Promise<PieceRow[]> {
     }));
   } finally {
     db.close();
-  }
-}
-
-/** GET the climatology, waiting out Open-Meteo's per-minute limit; any other error fails the step. */
-async function fetchClimatology(g: Gauge): Promise<{
-  body: FloodResponse;
-  cached: boolean;
-}> {
-  const cache = workPath(
-    STEP,
-    "glofas",
-    `${g.id}_${g.cell.lat}_${g.cell.lon}.json`,
-  );
-  if (existsSync(cache))
-    return {
-      body: JSON.parse(await readFile(cache, "utf8")) as FloodResponse,
-      cached: true,
-    };
-  const url =
-    `${FLOOD_API}?latitude=${g.cell.lat}&longitude=${g.cell.lon}&daily=river_discharge` +
-    `&start_date=${CLIMATOLOGY_FROM}&end_date=${CLIMATOLOGY_TO}`;
-  for (let attempt = 0; ; attempt++) {
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    const text = await res.text();
-    let json: { error?: boolean; reason?: string } | null = null;
-    try {
-      json = JSON.parse(text) as { error?: boolean; reason?: string };
-    } catch {
-      /* non-JSON body: handled below */
-    }
-    const limited =
-      res.status === 429 ||
-      (json?.error === true && /minutely/i.test(json.reason ?? ""));
-    if (limited) {
-      if (attempt >= RATE_LIMIT_RETRIES)
-        throw new Error(
-          `Open-Meteo rate limit for ${g.id} after ${RATE_LIMIT_RETRIES} retries: ${json?.reason ?? res.status}`,
-        );
-      console.log(
-        `${g.id}: rate limited, waiting ${RATE_LIMIT_WAIT_S} s (retry ${attempt + 1}/${RATE_LIMIT_RETRIES})`,
-      );
-      await sleep(RATE_LIMIT_WAIT_S * 1000);
-      continue;
-    }
-    if (!res.ok || json === null || json.error === true)
-      throw new Error(
-        `Open-Meteo Flood API failed for ${g.id}: HTTP ${res.status} ${json?.reason ?? text.slice(0, 200)}`,
-      );
-    const daily = (json as unknown as Partial<FloodResponse>).daily;
-    if (
-      !Array.isArray(daily?.time) ||
-      !Array.isArray(daily.river_discharge) ||
-      daily.time.length === 0 ||
-      daily.time.length !== daily.river_discharge.length
-    )
-      throw new Error(
-        `Open-Meteo Flood API returned no usable daily.time / daily.river_discharge for ${g.id}`,
-      );
-    await mkdir(workPath(STEP, "glofas"), { recursive: true });
-    await writeFile(cache, text);
-    return { body: json as unknown as FloodResponse, cached: false };
   }
 }
 
@@ -358,7 +288,11 @@ async function main() {
   const gauges = [];
   const gaugeReport = [];
   for (const g of config.gauges) {
-    const { body, cached } = await fetchClimatology(g);
+    const { body, cached } = await fetchDailyDischarge(
+      g,
+      { from: CLIMATOLOGY_FROM, to: CLIMATOLOGY_TO },
+      workPath(STEP, "glofas", `${g.id}_${g.cell.lat}_${g.cell.lon}.json`),
+    );
     const climatology = summarize(body);
     // The API echoes the grid cell with float noise (-31.424997); the grid is 0.05° and the cell centres are offset by 0.025°.
     const snapped = {

@@ -134,6 +134,36 @@ export const effluentConfigSchema = z.object({
 });
 export type EffluentConfig = z.infer<typeof effluentConfigSchema>;
 
+const historyMonthSchema = z.object({
+  month: z.number().int().min(1).max(12),
+  days: z.number().int().positive(),
+  quantilesM3s: z
+    .array(num.nonnegative())
+    .length(19)
+    .refine(
+      (q) => q.every((v, i) => i === 0 || v >= q[i - 1]!),
+      "Flow quantiles must be ordered",
+    ),
+});
+export type HistoryMonth = z.infer<typeof historyMonthSchema>;
+
+export const effluentHistorySchema = z.object({
+  window: z.object({ from: z.iso.date(), to: z.iso.date() }),
+  source,
+  gauges: z.record(
+    z.string().min(1),
+    z.object({
+      months: z
+        .array(historyMonthSchema)
+        .length(12)
+        .refine(
+          (months) => months.every((m, i) => m.month === i + 1),
+          "Expected January through December",
+        ),
+    }),
+  ),
+});
+
 export const NET_COLUMNS = [
   "id",
   "nextDown",

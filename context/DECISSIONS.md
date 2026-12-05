@@ -99,6 +99,14 @@ hackathon (12–13 Nov 2026).
   stay on that gauge downstream. Reviewer: approve with fixes, applied. Follow-up: `lib/url-state.ts` imports the cba
   config for the stage bounds (works because only cba has an effluent config; make it region-driven if a second
   region gets a curve). Cosquín (Tablas 4–5, config 2) and San Antonio (Tablas 6–8, config 1) not yet in the app.
+- **Historical runs (E1.H, 2026-12-05).** `pipeline:effluent-history` fetches the GloFAS v4 daily reanalysis per
+  gauge (Open‑Meteo, 1997-01-01–2022-07-31, 9,343 days, no nulls; one gauge at a time with the shared retry helper
+  `pipeline/lib/open-meteo-flood.ts`) and publishes per-month p5…p95 flow quantiles (3 decimals) in
+  `regions/cba/effluent-history.json` (6.4 KB); its mean matches the stored climatology within 0.01 %. "Share of
+  days" = share of the 19 quantile flows where the run fails, so the driest/wettest ~2.5 % of days are not sampled
+  (stated in the caption). The section ignores the scenario selector and the measured level. Bajo Grande at the
+  default inputs: DO below 5 mg/L on ~79 % of August days, ~74 % in June and July. Follow-up: the step accepts only
+  `cba` in code (`z.literal("cba")`); make it config-driven if another region gets an effluent net.
 
 ## Map UI compact (2026-10-24, branch `map-ui-compact`)
 

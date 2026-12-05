@@ -525,6 +525,9 @@ No value from them is ever shown. Terms were read on the providers' pages on 202
   (`river_discharge_p25`, `_p75`, ...), reanalysis documented from 1984 to July 2022 (at the `cba` cells the values are null before 1997-01-01). Units m³/s. Values are **modelled**.
 - Cell choice: the API picks "the largest river in a 5 km area"; cells for `cba` gauges are hand-checked and fixed
   in `regions/cba/effluent.config.json` (see DECISSIONS.md, Phase E1).
+- Historical runs (E1.H): daily `river_discharge` for both gauge cells, 1997-01-01 through 2022-07-31
+  inclusive, requested 2026-12-05 UTC. The published artifact contains monthly flow quantiles
+  calculated from the non-null daily values.
 - Licenses (read 2026-10-29 by the license-checker agent; quotes to re-check on the pages):
   - Open-Meteo data: CC BY 4.0 (https://open-meteo.com/en/licence): credit with a link next to the data,
     example `<a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>`, link to the licence, and say
