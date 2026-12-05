@@ -562,6 +562,22 @@
       "loading": "Loading the forecast…",
       "unavailable": "The forecast is not available right now, so there is no flow chart."
     },
+    "schedule": {
+      "title": "When to discharge",
+      "hint": "Compare the treated effluent with the maximum concentration that keeps the river within each threshold at p25, median, and p75 forecast flow.",
+      "caption": "Screening model using the GloFAS v4 forecast (Open‑Meteo). This is not a calibrated model and does not use machine learning. The admissible concentration follows from the model’s linear response to effluent load and inherits every assumption listed on this page.",
+      "bod": "Admissible BOD₅ (mg/L)",
+      "coliforms": "Admissible coliforms (per 100 mL)",
+      "p25": "p25 flow",
+      "median": "Median flow",
+      "p75": "p75 flow",
+      "current": "After removal: {value}",
+      "chartDescription": "Admissible concentrations by forecast day and flow percentile, compared with the treated concentration. The daily results table includes days with no admissible concentration.",
+      "chartExceeds": "× Treated concentration exceeds the limit",
+      "table": "Daily results",
+      "date": "Forecast date",
+      "exceeds": "{value} · exceeded"
+    },
     "settings": {
       "title": "Model settings",
       "assumption": "assumption",

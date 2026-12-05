@@ -562,6 +562,22 @@
       "loading": "Cargando el pronóstico…",
       "unavailable": "El pronóstico no está disponible ahora, por eso no hay gráfico de caudal."
     },
+    "schedule": {
+      "title": "Cuándo descargar",
+      "hint": "Compará el efluente tratado con la concentración máxima que permite que el río cumpla cada umbral con los caudales pronosticados p25, mediana y p75.",
+      "caption": "Modelo de evaluación preliminar con el pronóstico GloFAS v4 (Open‑Meteo). El modelo no está calibrado y no usa aprendizaje automático. La concentración admisible se obtiene de la respuesta lineal del modelo a la carga del efluente y depende de todos los supuestos indicados en esta página.",
+      "bod": "DBO₅ admisible (mg/L)",
+      "coliforms": "Coliformes admisibles (por 100 mL)",
+      "p25": "Caudal p25",
+      "median": "Caudal mediano",
+      "p75": "Caudal p75",
+      "current": "Tras la remoción: {value}",
+      "chartDescription": "Concentraciones admisibles por día y percentil de caudal, comparadas con la concentración tratada. La tabla de resultados diarios incluye los días sin concentración admisible.",
+      "chartExceeds": "× La concentración tratada supera el límite",
+      "table": "Resultados diarios",
+      "date": "Fecha del pronóstico",
+      "exceeds": "{value} · límite superado"
+    },
     "settings": {
       "title": "Ajustes del modelo",
       "assumption": "supuesto",
