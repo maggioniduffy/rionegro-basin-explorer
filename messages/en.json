@@ -521,7 +521,7 @@
       "range": "Range: {lo} to {hi}",
       "noLimit": "no upper limit",
       "noRemovalEnough": "no removal is enough",
-      "sourceFlow": "River flow: HydroRIVERS 1971–2000 natural mean (ignores dams), scaled by GloFAS for the scenario",
+      "sourceFlow": "River flow: HydroRIVERS 1971–2000 natural mean (ignores dams), scaled by the selected gauge flow for dated or measured-level scenarios.",
       "sourceKd": "kd: {source}",
       "sourceColiformDecay": "Coliform decay: {source}",
       "bandNote": "Ranges run the model over the 3 × 3 grid of kd (and coliform decay) levels, kd {kd} per day at 20 °C, and Manning n {n} ({runs} runs). Manning n: {source}",
@@ -529,7 +529,7 @@
     },
     "scenarios": {
       "title": "Scenario comparison",
-      "hint": "The same effluent and settings under three river flows. The column matching your selection is highlighted.",
+      "hint": "Each scenario uses the same effluent and settings. The selected scenario is highlighted.",
       "columns": {
         "mean": "Long-term mean",
         "today": "Today",
@@ -617,6 +617,11 @@
       "kbSource": "Coliform decay: {source}"
     },
     "assumptions": {
+      "rating": {
+        "title": "Rating curve at {gauge}",
+        "label": "Stage-to-discharge conversion",
+        "method": "The UNC curve converts the measured stage at {gauge} to flow before scaling it to the outfall. The model uses the GloFAS climatology at that gauge as the reference. The sensitivity range varies Manning roughness. The report targets floods, so accuracy at low flows is unconfirmed."
+      },
       "title": "Assumptions, periods and sources",
       "source": "Source: {source}",
       "notSet": "not set",
@@ -727,6 +732,25 @@
         "p75": "High (p75)"
       }
     },
+    "level": {
+      "label": "Measured level",
+      "stage": "Stage at {gauge}",
+      "reachOnly": "Measured level is available for reaches driven by the {gauge} gauge.",
+      "missing": "Enter the measured stage to run the simulation.",
+      "noFlow": "The river has no flow at this stage, so dilution cannot be simulated.",
+      "unavailable": "The rating curve could not estimate discharge for this stage.",
+      "below": "This stage is below the rating curve’s validity range.",
+      "above": "This stage is above the gauged range. The curve extrapolates discharge.",
+      "lowFlow": "The report targets floods. Accuracy at low flows has yet to be confirmed.",
+      "compare": "Gauge flow at {gauge}",
+      "glofasToday": "Today (GloFAS)",
+      "forecastUnavailable": "GloFAS flow unavailable",
+      "prompt": "Select Measured level and enter a stage.",
+      "posterior": "posterior",
+      "prior": "a priori",
+      "estimate": "Stage {stage} m · {kind} curve",
+      "band": "Roughness sensitivity: {low} to {high}"
+    },
     "pollutants": {
       "do": "Dissolved oxygen",
       "bod": "BOD\u2085",
@@ -760,7 +784,7 @@
       "config": "The simulation could not be set up for this outfall."
     },
     "fullAnalysis": "Full analysis \u2192",
-    "caveat": "Screening model, not calibrated. River flow is the HydroRIVERS 1971\u20132000 natural mean discharge (ignores dams), scaled by GloFAS for the scenario's date.",
+    "caveat": "Screening model pending calibration. River flow starts from the HydroRIVERS 1971–2000 natural mean (ignores dams). Dated and measured-level scenarios scale it using the corresponding flow at the gauge.",
     "attribution": {
       "prefix": "Forecast data:",
       "modified": "Values were modified (scaled and routed by this app)."

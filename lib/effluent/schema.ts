@@ -51,9 +51,63 @@ const outfallConfigSchema = z.object({
 });
 export type OutfallConfig = z.infer<typeof outfallConfigSchema>;
 
+const measurement = z.object({ value: num, plusMinus: num.nonnegative() });
+const priorChannel = z.object({
+  n: measurement,
+  s: measurement,
+  c: measurement,
+  k: measurement,
+});
+const ratingControl = z
+  .object({ k: num, a: num.positive(), c: num.positive(), b: num })
+  .and(
+    z.discriminatedUnion("type", [
+      z.object({
+        type: z.literal("parabolic"),
+        prior: priorChannel.extend({ bpM: measurement, hpM: measurement }),
+      }),
+      z.object({
+        type: z.literal("rectangular"),
+        prior: priorChannel.extend({ bwM: measurement }),
+      }),
+    ]),
+  );
+
+const ratingCurveSchema = z
+  .object({
+    controls: z.array(ratingControl).min(1),
+    matrix: z.array(z.array(z.boolean())),
+    band: z.object({
+      // Per-control multipliers for the central discharge terms.
+      low: z.array(num.positive().max(1)),
+      high: z.array(num.min(1)),
+    }),
+    validity: z.object({ minStageM: num, maxStageM: num }),
+    kind: z.enum(["posterior", "a priori"]),
+    source,
+  })
+  .refine(
+    ({ controls, matrix, band, validity }) =>
+      controls.length === matrix.length &&
+      controls.length === band.low.length &&
+      controls.length === band.high.length &&
+      matrix.every(
+        (row) => row.length === controls.length && row.some(Boolean),
+      ) &&
+      controls.every(
+        (control, i) =>
+          control.b <= control.k && (i === 0 || controls[i - 1]!.k < control.k),
+      ) &&
+      validity.minStageM === controls[0]!.k &&
+      validity.maxStageM >= controls.at(-1)!.k,
+    "Rating curve needs ordered activations, matching control rows and band factors, and valid stage bounds",
+  );
+export type RatingCurve = z.infer<typeof ratingCurveSchema>;
+
 export const effluentConfigSchema = z.object({
   mouthReach: z.number().int(),
   gauges: z.array(z.object({ id: z.string().min(1), name: z.string().min(1) })),
+  ratingCurves: z.record(z.string().min(1), ratingCurveSchema).optional(),
   lake: lakeSchema,
   outfalls: z.array(outfallConfigSchema),
   thresholds: z.object({

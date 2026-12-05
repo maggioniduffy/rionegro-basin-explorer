@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useRegion } from "@/components/RegionProvider";
-import { effluentSources } from "@/lib/attributions";
+import { effluentSources, uncRatingCitation } from "@/lib/attributions";
 import { getEffluentRegion } from "@/lib/effluent/registry";
 import type { Sourced } from "@/lib/effluent/schema";
 import { useForecast, useForecastDates } from "@/lib/effluent/use-run";
@@ -65,6 +65,22 @@ export function EffluentAssumptions() {
     high: n(r.high),
   });
   const groups: { title: string; rows: Row[] }[] = [
+    ...config.gauges.flatMap((gauge) => {
+      const curve = config.ratingCurves?.[gauge.id];
+      if (!curve) return [];
+      return [
+        {
+          title: t("rating.title", { gauge: gauge.name }),
+          rows: [
+            {
+              label: t("rating.label"),
+              value: t("rating.method", { gauge: gauge.name }),
+              source: `${uncRatingCitation} ${curve.source}`,
+            },
+          ],
+        },
+      ];
+    }),
     {
       title: t("groups.coefficients"),
       rows: [

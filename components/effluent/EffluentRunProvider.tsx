@@ -20,9 +20,8 @@ import { useApi } from "@/lib/use-api";
 
 /**
  * Computes the run for the store's effluent state once and shares it: mount it once above every
- * reader (the map page; the analysis page). The forecast is fetched only for a scenario other
- * than the long-term mean (or always, with `alwaysFetchForecast`, for the analysis page's comparison;
- * the run still uses the mean for the mean scenario); a scenario the forecast can't give is "unavailable", never the mean.
+ * reader (the map page; the analysis page). Fetch for today's flow, forecast days, or the analysis
+ * comparison. The long-term mean and measured level runs are independent of the forecast.
  * A region without an effluent net is "off" and fetches nothing.
  */
 export function EffluentRunProvider({
@@ -35,23 +34,25 @@ export function EffluentRunProvider({
   const region = useRegion();
   const effluent = useMapStore((s) => s.effluent);
   const scenario = effluent?.overrides.scenario;
+  const needsForecast =
+    scenario === "today" || (typeof scenario === "object" && "day" in scenario);
   const configured = getEffluentRegion(region) !== null;
   const forecast = useApi<DischargeForecast>(
-    (scenario || (alwaysFetchForecast && effluent)) && configured
+    (needsForecast || (alwaysFetchForecast && effluent)) && configured
       ? "/api/discharge"
       : null,
   );
   const run = useMemo(() => {
     if (!effluent || !configured) return OFF;
-    if (scenario && forecast.status === "loading") return LOADING;
-    if (scenario && forecast.status !== "ok")
+    if (needsForecast && forecast.status === "loading") return LOADING;
+    if (needsForecast && forecast.status !== "ok")
       return unavailable({ reason: "forecast" });
     return runEffluent(
       region,
       effluent,
-      scenario && forecast.status === "ok" ? forecast.data : null,
+      needsForecast && forecast.status === "ok" ? forecast.data : null,
     );
-  }, [region, effluent, configured, scenario, forecast]);
+  }, [region, effluent, configured, needsForecast, forecast]);
   // A scenario's 0-based `day` indexes the gauges' days (labelled day+1); the first gauge's dates label them.
   const dates = useMemo(
     () =>
@@ -64,7 +65,7 @@ export function EffluentRunProvider({
   const status: ForecastStatus =
     forecast.status === "ok"
       ? "ok"
-      : forecast.status === "loading" && (scenario || alwaysFetchForecast)
+      : forecast.status === "loading" && (needsForecast || alwaysFetchForecast)
         ? "loading"
         : "unavailable";
   return (

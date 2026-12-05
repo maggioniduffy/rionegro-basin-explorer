@@ -151,6 +151,20 @@ describe("flow state", () => {
 });
 
 describe("effluent state", () => {
+  it("round-trips a measured level with a signed stage in metres", () => {
+    const ef = {
+      reach: 61477479,
+      overrides: { scenario: { level: -0.02 } },
+    };
+    const qs = effluentSearch(params(""), ef);
+    expect(qs).toBe("?ef=61477479_sl-0.02");
+    expect(parseEffluent(params(qs))).toEqual(ef);
+    expect(parseEffluent(params("ef=61477479_st_sl5000"))).toEqual({
+      reach: ef.reach,
+      overrides: { scenario: "today" },
+    });
+  });
+
   it("round-trips every token and keeps the other parameters", () => {
     const ef = {
       reach: 61477479,

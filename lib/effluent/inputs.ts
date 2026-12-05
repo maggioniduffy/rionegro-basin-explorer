@@ -1,3 +1,5 @@
+import type { RatingCurve } from "./schema";
+
 /**
  * Bounds of the basic effluent inputs the panel offers. These are UI limits (what the form
  * accepts and `?ef=` can write), not physical or regulatory limits.
@@ -30,6 +32,25 @@ export const INPUT_BOUNDS: Record<InputField, InputBounds> = {
   coliformsThreshold: { min: 0, max: 1e6, step: null, sigDigits: 2 },
   tempC: { min: 0, max: 35, step: 0.5 },
 };
+
+const LEVEL_STEP_M = 0.01;
+const LEVEL_MARGIN_M = 0.5;
+
+export function levelInputBounds({
+  minStageM,
+  maxStageM,
+}: RatingCurve["validity"]): InputBounds {
+  return {
+    min: Math.floor((minStageM - LEVEL_MARGIN_M) * 100) / 100,
+    max: Math.ceil((maxStageM + LEVEL_MARGIN_M) * 100) / 100,
+    step: LEVEL_STEP_M,
+  };
+}
+
+/** Round the measured value without moving an out-of-range stage onto the curve. */
+export function roundStageM(n: number): number | null {
+  return Number.isFinite(n) ? Number(n.toFixed(2)) : null;
+}
 
 /**
  * `n` clamped to the field's bounds and rounded, as a plain-decimal number (no float noise, no

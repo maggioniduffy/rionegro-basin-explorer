@@ -4,6 +4,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { useRegion } from "@/components/RegionProvider";
 import { useFormat } from "@/components/panel/parts";
+import { reachFlow } from "@/lib/effluent/hydraulics";
+import { stageToDischarge } from "@/lib/effluent/rating";
+import { getEffluentRegion, ratingAtReach } from "@/lib/effluent/registry";
 import {
   runEffluent,
   useEffluentRun,
@@ -15,7 +18,7 @@ import { useMapStore } from "@/lib/store";
 import type { EffluentUrl } from "@/lib/url-state";
 
 type Ok = Extract<EffluentRun, { status: "ok" }>;
-type Column = "mean" | "today" | "forecast";
+type Column = "mean" | "today" | "forecast" | "level";
 /** A row's value for a run: a number, or why there is none ("none" = no effluent value meets the threshold). */
 type Value = number | "none" | "noLimit";
 
@@ -29,8 +32,7 @@ const withScenario = (
 
 /**
  * The same inputs under the long-term mean, today and the selected forecast day (median, with
- * p25–p75 as a range). A column whose forecast is unavailable says so; the mean is never
- * substituted. Five more runs of the model, memoized on the inputs and the forecast.
+ * p25–p75 as a range), and measured level where the outfall's gauge has a rating curve.
  */
 export function EffluentScenarios() {
   const t = useTranslations("effluents.scenarios");
@@ -44,14 +46,21 @@ export function EffluentScenarios() {
   const forecastStatus = useForecastStatus();
 
   const selected = effluent?.overrides.scenario;
+  const level =
+    typeof selected === "object" && "level" in selected ? selected : null;
+  const data = getEffluentRegion(region);
+  const rating = data && effluent ? ratingAtReach(data, effluent.reach) : null;
   const active: Column =
     selected === undefined
       ? "mean"
       : selected === "today"
         ? "today"
-        : "forecast";
+        : level
+          ? "level"
+          : "forecast";
   // The forecast column is the selected day, else the first one.
-  const day = typeof selected === "object" ? selected.day : 0;
+  const day =
+    typeof selected === "object" && "day" in selected ? selected.day : 0;
 
   const cells = useMemo(() => {
     if (!effluent) return null;
@@ -120,12 +129,17 @@ export function EffluentScenarios() {
 
   const text = (v: Value, fmt: (n: number) => string) =>
     typeof v === "number" ? fmt(v) : t(`values.${v}`);
-  const cell = (c: Cell, row: (typeof rows)[number], range?: [Cell, Cell]) => {
+  const cell = (
+    c: Cell,
+    row: (typeof rows)[number],
+    range?: [Cell, Cell],
+    flowSpread?: string,
+  ) => {
     if (c === "pending") return <span className="text-muted">…</span>;
     if (c.status !== "ok")
       return <span className="text-muted">{t("unavailable")}</span>;
     const v = row.value(c);
-    let spread: string | null = null;
+    let spread = flowSpread;
     if (range && range[0] !== "pending" && range[1] !== "pending") {
       const of = (r: EffluentRun) => (r.status === "ok" ? row.value(r) : null);
       const a = of(range[0]);
@@ -165,6 +179,18 @@ export function EffluentScenarios() {
         : undefined,
     },
   ];
+  if (rating) heads.push({ col: "level", title: te("level.label") });
+  let levelSpread: string | undefined;
+  if (rating && level?.level != null) {
+    const { lowM3s, highM3s } = stageToDischarge(rating.curve, level.level);
+    const totalFlow = (gaugeFlow: number) =>
+      reachFlow(rating.reach, gaugeFlow, rating.gauge.climatologyMeanM3s) +
+      run.inputs.effluent.flowM3s;
+    levelSpread = te("level.band", {
+      low: f("m3s", totalFlow(lowM3s)),
+      high: f("m3s", totalFlow(highM3s)),
+    });
+  }
   const tint = (col: Column) => (col === active ? "bg-surface-active/60" : "");
 
   return (
@@ -221,6 +247,20 @@ export function EffluentScenarios() {
                 >
                   {cell(cells.median, row, [cells.p25, cells.p75])}
                 </td>
+                {rating && (
+                  <td className={`p-2 font-mono tabular-nums ${tint("level")}`}>
+                    {active === "level" ? (
+                      cell(
+                        run,
+                        row,
+                        undefined,
+                        row.key === "flow" ? levelSpread : undefined,
+                      )
+                    ) : (
+                      <span className="text-muted">—</span>
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

@@ -42,7 +42,9 @@ export function EffluentPanel() {
       </header>
       <EffluentInputs outfallPicker={false} />
       {run.status === "loading" && <p className="text-muted">{t("loading")}</p>}
-      {run.status === "unavailable" && <EffluentFailure />}
+      {run.status === "unavailable" && run.reason !== "level" && (
+        <EffluentFailure />
+      )}
       {run.status === "ok" && <EffluentResults />}
       <Notes />
     </PanelFrame>

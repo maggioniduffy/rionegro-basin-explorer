@@ -4,7 +4,8 @@ import { createContext, useContext } from "react";
 import type { RegionId } from "@/regions";
 import { scenarioFor, type DischargeForecast } from "./forecast";
 import { netReachIds } from "./overlay";
-import { getEffluentRegion } from "./registry";
+import { stageToDischarge } from "./rating";
+import { getEffluentRegion, ratingAtReach } from "./registry";
 import {
   CENTRAL_LEVELS,
   InputRangeError,
@@ -49,6 +50,7 @@ export interface EffluentRunInputs {
 export type UnavailableReason =
   /** A scenario other than the mean, and the forecast failed or can't give it. Never the mean instead. */
   | { reason: "forecast" }
+  | { reason: "level"; detail: "missing" | "unavailable" | "noFlow" }
   /** The model rejected the inputs; `field` is the effluent field at fault, null if not one. */
   | { reason: "inputs"; field: EffluentInputField | null }
   /** The reach is not in the region's net. */
@@ -172,9 +174,29 @@ export function runEffluent(
     };
     const params = paramsFromConfig(config, { ...CENTRAL_LEVELS, ...o.levels });
     if (o.tempC !== undefined) params.tempC = o.tempC;
-    const scenario = o.scenario
-      ? forecast && scenarioFor(forecast, net, o.scenario)
-      : longTermMeanScenario(net);
+    const selected = o.scenario;
+    let scenario: Scenario | null;
+    if (typeof selected === "object" && "level" in selected) {
+      const rating = ratingAtReach(data, reach);
+      if (!rating)
+        return unavailable({ reason: "level", detail: "unavailable" });
+      if (selected.level === null)
+        return unavailable({ reason: "level", detail: "missing" });
+      const { centralM3s } = stageToDischarge(rating.curve, selected.level);
+      if (!Number.isFinite(centralM3s))
+        return unavailable({ reason: "level", detail: "unavailable" });
+      if (centralM3s === 0)
+        return unavailable({ reason: "level", detail: "noFlow" });
+      // Every downstream reach from a Centro Cívico outfall uses the same gauge in the Córdoba net.
+      scenario = {
+        ...longTermMeanScenario(net),
+        [rating.gauge.id]: centralM3s,
+      };
+    } else {
+      scenario = selected
+        ? forecast && scenarioFor(forecast, net, selected)
+        : longTermMeanScenario(net);
+    }
     if (!scenario) return unavailable({ reason: "forecast" });
     const result = simulate({ net, params, effluent, scenario, thresholds });
     const admissible = admissibleLoad({

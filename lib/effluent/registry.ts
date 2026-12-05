@@ -47,3 +47,12 @@ const REGIONS: Partial<Record<RegionId, EffluentRegion>> = {
 export function getEffluentRegion(id: RegionId): EffluentRegion | null {
   return REGIONS[id] ?? null;
 }
+
+/** A measured level is applicable only to a reach driven by its own gauge. */
+export function ratingAtReach(data: EffluentRegion, reachId: number) {
+  const reach = data.net.reaches.find((r) => r.id === reachId);
+  if (!reach) return null;
+  const curve = data.config.ratingCurves?.[reach.gaugeId];
+  const gauge = data.net.gauges.find((g) => g.id === reach.gaugeId);
+  return curve && gauge ? { curve, gauge, reach } : null;
+}

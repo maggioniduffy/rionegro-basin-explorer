@@ -557,11 +557,29 @@ Not datasets: published values used as model defaults or ranges. Each default in
   TP load ≈ 190 t/yr (ILEC), residence 0.1–0.7 yr (ILEC) vs ≈ 1.1 yr from volume/inflow.
 - Coefficients: Chapra (1997) _Surface Water-Quality Modeling_; Bowie et al. (1985) EPA/600/3-85/040; OECD (1982)
   eutrophication model and trophic boundaries; Leopold & Maddock (1953) USGS PP 252; Manning n 0.03–0.05 from the
-  UNC report on Suquía/Cosquín/San Antonio rating curves (Grosso Ribero, Olivieri, Viotti, Aug 2026; shared by the
-  owner, citation pending their permission). Title: "Estimación del caudal en eventos de crecidas en ríos combinando
-  modelos hidrodinámicos y mediciones remotas" (FCEFyN‑UNC). Bayesian H‑Q curves (BaRatinAGE) at one section per
-  river (Suquía at Centro Cívico) from APRHI PIHC hydroacoustic gaugings and UNC Hydraulics Lab LSPIV; final n 0.04
-  (Suquía secondary channel) and 0.05 / 0.04 / 0.03 (Cosquín controls). Built for floods; low-flow validity unconfirmed.
+  UNC report below (Suquía secondary channel n = 0.04, Cosquín controls n = 0.05 / 0.04 / 0.03).
+- Grosso Ribero, F., Olivieri, L. L., Viotti, M. D. (2026). _Estimación del caudal en eventos de crecidas en ríos
+  combinando modelos hidrodinámicos y mediciones remotas_. Informe técnico, Ingeniería Ambiental, FCEFyN‑UNC,
+  agosto 2026. The authors granted permission to use and cite the rating curves (owner decision, 2026-12-05).
+  The report uses APRHI PIHC hydroacoustic and UNC Hydraulics Lab LSPIV gaugings.
+  - **Suquía, Centro Cívico.** Configuration 2 corrects the inconsistent second-control coefficient of
+    Configuration 1. Table 3 gives the physical priors, Illustration 59 gives the control matrix, and the final
+    equation after Illustration 61 gives the central posterior `(k, a, c, b)` for each control.
+  - The active terms are `a × max(h − b, 0)^c`. Flow is zero below `k₁`. At the activation stages, the applicable
+    row changes from control 1 alone, to control 2 alone, to controls 2 and 3 summed. The report directly supplies
+    all posterior `a` and `b` values. This follows BaRatin's continuity rule `b₁ = k₁`, `b₂ = k₂ − (Q₁(k₂)/a₂)^(1/c₂)`
+    up to rounding in the printed equation, and `b₃ = k₃` because control 3 adds to control 2.
+  - The sensitivity band multiplies each posterior term by `n/(n + Δn)` for low flow and `n/(n − Δn)` for high
+    flow. This uses Table 3's a priori Manning roughness and the inverse dependence of the Manning–Strickler
+    coefficient on `n`. Width, depth, slope, exponent, and activation stay fixed. The band expresses sensitivity
+    to roughness and can change at control transitions. The reported posterior uncertainty is separate.
+    [BaRatin hydraulic controls](https://baratin-tools.github.io/en/doc/topics/hydraulic-controls/) and
+    [rating curve equation](https://baratin-tools.github.io/en/doc/topics/rating-curve/).
+  - The app uses `−0.0274427 to approximately 3.83 m` as the validity range, from the first posterior activation
+    to the highest filtered gauging read from Illustration 44. Results outside it are flagged. The report targets
+    floods, so low-flow validity is unconfirmed.
+  - Other stations in the report are Cosquín (Tables 4–5, Configuration 2 optimal) and San Antonio (Tables 6–8,
+    Configuration 1 optimal).
 - DO threshold 5 mg/L and coliform threshold 200 /100 mL (US EPA 1976 _Quality Criteria for Water_, primary
   contact) are **assumptions**, editable in the panel.
 - Effluent DO 0 mg/L at Bajo Grande ("worst case", no effluent DO data) is an **assumption**. The BOD bottle rate

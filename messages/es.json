@@ -521,7 +521,7 @@
       "range": "Rango: {lo} a {hi}",
       "noLimit": "sin límite superior",
       "noRemovalEnough": "ninguna remoción alcanza",
-      "sourceFlow": "Caudal del río: media natural HydroRIVERS 1971–2000 (ignora represas), escalada con GloFAS según el escenario",
+      "sourceFlow": "Caudal del río: media natural de HydroRIVERS 1971–2000 (sin considerar represas), escalada con el caudal de la estación para los escenarios por fecha o nivel medido.",
       "sourceKd": "kd: {source}",
       "sourceColiformDecay": "Decaimiento de coliformes: {source}",
       "bandNote": "Los rangos corren el modelo sobre la grilla de 3 × 3 niveles de kd (y del decaimiento de coliformes), kd {kd} por día a 20 °C, y n de Manning {n} ({runs} corridas). n de Manning: {source}",
@@ -529,7 +529,7 @@
     },
     "scenarios": {
       "title": "Comparación de escenarios",
-      "hint": "El mismo efluente y los mismos ajustes con tres caudales del río. Se resalta la columna de tu selección.",
+      "hint": "Cada escenario usa el mismo efluente y los mismos ajustes. Se resalta el escenario seleccionado.",
       "columns": {
         "mean": "Media de largo plazo",
         "today": "Hoy",
@@ -617,6 +617,11 @@
       "kbSource": "Decaimiento de coliformes: {source}"
     },
     "assumptions": {
+      "rating": {
+        "title": "Curva altura–caudal en {gauge}",
+        "label": "Conversión de altura a caudal",
+        "method": "La curva de la UNC convierte el nivel medido en {gauge} a caudal antes de escalarlo al tramo de vertido. El modelo usa como referencia la climatología de GloFAS en esa estación. El rango de sensibilidad varía la rugosidad de Manning. El informe se centra en crecidas y la precisión en caudales bajos aún no se ha confirmado."
+      },
       "title": "Supuestos, períodos y fuentes",
       "source": "Fuente: {source}",
       "notSet": "sin dato",
@@ -727,6 +732,25 @@
         "p75": "Alto (p75)"
       }
     },
+    "level": {
+      "label": "Nivel medido",
+      "stage": "Nivel en {gauge}",
+      "reachOnly": "El nivel medido está disponible para los tramos asociados a la estación {gauge}.",
+      "missing": "Ingresa el nivel medido para ejecutar la simulación.",
+      "noFlow": "El río no tiene caudal a este nivel y no se puede simular la dilución.",
+      "unavailable": "La curva altura–caudal no pudo estimar un caudal para este nivel.",
+      "below": "Este nivel está por debajo del rango de validez de la curva altura–caudal.",
+      "above": "Este nivel supera el rango aforado. La curva extrapola el caudal.",
+      "lowFlow": "El informe se centra en crecidas. La precisión en caudales bajos aún no se ha confirmado.",
+      "compare": "Caudal en la estación {gauge}",
+      "glofasToday": "Hoy (GloFAS)",
+      "forecastUnavailable": "Caudal de GloFAS no disponible",
+      "prompt": "Selecciona Nivel medido e ingresa una altura.",
+      "posterior": "a posteriori",
+      "prior": "a priori",
+      "estimate": "Nivel {stage} m · curva {kind}",
+      "band": "Sensibilidad a la rugosidad: de {low} a {high}"
+    },
     "pollutants": {
       "do": "Oxígeno disuelto",
       "bod": "DBO\u2085",
@@ -760,7 +784,7 @@
       "config": "No se pudo preparar la simulación para este vertido."
     },
     "fullAnalysis": "Análisis completo \u2192",
-    "caveat": "Modelo de screening, sin calibrar. El caudal del río es el caudal natural medio 1971\u20132000 de HydroRIVERS (ignora las represas), escalado con GloFAS para la fecha del escenario.",
+    "caveat": "Modelo de evaluación preliminar pendiente de calibración. El caudal del río parte de la media natural de HydroRIVERS 1971–2000 (sin considerar represas). Los escenarios por fecha o nivel medido lo escalan con el caudal correspondiente en la estación.",
     "attribution": {
       "prefix": "Datos de pronóstico:",
       "modified": "Los valores fueron modificados (escalados y propagados por esta aplicación)."
