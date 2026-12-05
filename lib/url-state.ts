@@ -1,3 +1,4 @@
+import cbaEffluent from "@/regions/cba/effluent.config.json";
 import {
   parseReachId,
   parseRiverId,
@@ -5,6 +6,7 @@ import {
   parseSubbasinId,
 } from "./data/params";
 import type { ScenarioSelector } from "./effluent/forecast";
+import { levelInputBounds } from "./effluent/inputs";
 import type { ParamLevels } from "./effluent/river";
 import type { Level } from "./effluent/schema";
 import { isFlowSpeed, parseSectionId, type FlowSpeed } from "./flow/schema";
@@ -165,18 +167,33 @@ const LEVEL_KEYS = [
 ] as const;
 const STAT_CODE = { l: "p25", m: "median", h: "p75" } as const;
 const NUMBER = /^\d+(\.\d+)?$/;
+const STAGE = /^-?\d+(\.\d+)?$/;
+// Centro Cívico is the only measured-level gauge supported by the URL format.
+const LEVEL_BOUNDS = levelInputBounds(
+  cbaEffluent.ratingCurves["centro-civico"].validity,
+);
 
 /** The token's number when it is plain decimal and within [min, max]. */
-function tokenNumber(raw: string, min: number, max: number): number | null {
-  if (!NUMBER.test(raw)) return null;
+function tokenNumber(
+  raw: string,
+  min: number,
+  max: number,
+  format = NUMBER,
+): number | null {
+  if (!format.test(raw)) return null;
   const n = Number(raw);
   return n >= min && n <= max ? n : null;
+}
+
+function stageNumber(raw: string): number | null {
+  return tokenNumber(raw, LEVEL_BOUNDS.min, LEVEL_BOUNDS.max, STAGE);
 }
 
 /**
  * Effluent state from the URL: `<reach id>` then `_`-joined tokens, each a code and a value:
  * q flow m³/s, b BOD₅, c coliforms, o effluent DO, x removal %, s scenario (m mean, t today,
- * d<N><l|m|h> forecast day N, 1 = tomorrow, at p25/median/p75), td DO threshold, tc coliform
+ * d<N><l|m|h> forecast day N, 1 = tomorrow, at p25/median/p75, l<metres> measured level,
+ * l alone when the stage is blank), td DO threshold, tc coliform
  * threshold, w water °C, lk/ln/lw + l|c|h for the kd, Manning n and width levels. A token that
  * isn't valid, or only restates the default, is dropped; an invalid reach drops the whole
  * parameter (null). Whether the reach is in the region's net is for the caller to check.
@@ -215,6 +232,11 @@ export function parseEffluent(params: URLSearchParams): EffluentUrl | null {
           day: Number(day[1]) - 1,
           stat: STAT_CODE[day[2] as keyof typeof STAT_CODE],
         };
+      else if (rest === "l") o.scenario = { level: null };
+      else if (rest.startsWith("l")) {
+        const stage = stageNumber(rest.slice(1));
+        if (stage !== null) o.scenario = { level: stage };
+      }
       continue;
     }
     if (code === "q") {
@@ -257,7 +279,11 @@ function effluentValue(ef: EffluentUrl | null): string | null {
   add("x", o.removalPct);
   const sc = o.scenario;
   if (sc === "today") tokens.push("st");
-  else if (sc) {
+  else if (sc && "level" in sc) {
+    if (sc.level === null) tokens.push("sl");
+    else if (stageNumber(String(sc.level)) !== null)
+      tokens.push(`sl${sc.level}`);
+  } else if (sc) {
     const stat = Object.entries(STAT_CODE).find(([, v]) => v === sc.stat)?.[0];
     if (stat) tokens.push(`sd${sc.day + 1}${stat}`);
   }

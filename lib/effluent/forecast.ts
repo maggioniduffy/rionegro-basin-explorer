@@ -56,14 +56,16 @@ export function shapeGaugeForecast(
 }
 
 /** `day` is 0-based into `days`: day 0 is tomorrow (UTC date after today). */
+export type ForecastSelector = { day: number; stat: "p25" | "median" | "p75" };
+export type LevelSelector = { level: number | null };
 export type ScenarioSelector =
-  "mean" | "today" | { day: number; stat: "p25" | "median" | "p75" };
+  "mean" | "today" | ForecastSelector | LevelSelector;
 
 /** Gauge flows for a selector; null when any gauge lacks the value (never falls back to the mean). */
 export function scenarioFor(
   forecast: DischargeForecast,
   net: EffluentNet,
-  sel: ScenarioSelector,
+  sel: Exclude<ScenarioSelector, LevelSelector>,
 ): Scenario | null {
   if (sel === "mean") return longTermMeanScenario(net);
   const out: Scenario = {};

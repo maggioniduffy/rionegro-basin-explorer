@@ -521,7 +521,7 @@
       "range": "Range: {lo} to {hi}",
       "noLimit": "no upper limit",
       "noRemovalEnough": "no removal is enough",
-      "sourceFlow": "River flow: HydroRIVERS 1971–2000 natural mean (ignores dams), scaled by GloFAS for the scenario",
+      "sourceFlow": "River flow: HydroRIVERS 1971–2000 natural mean (ignores dams), scaled by the selected gauge flow for dated or measured-level scenarios.",
       "sourceKd": "kd: {source}",
       "sourceColiformDecay": "Coliform decay: {source}",
       "bandNote": "Ranges run the model over the 3 × 3 grid of kd (and coliform decay) levels, kd {kd} per day at 20 °C, and Manning n {n} ({runs} runs). Manning n: {source}",
@@ -529,7 +529,7 @@
     },
     "scenarios": {
       "title": "Scenario comparison",
-      "hint": "The same effluent and settings under three river flows. The column matching your selection is highlighted.",
+      "hint": "Each scenario uses the same effluent and settings. The selected scenario is highlighted.",
       "columns": {
         "mean": "Long-term mean",
         "today": "Today",
@@ -562,6 +562,55 @@
       "loading": "Loading the forecast…",
       "unavailable": "The forecast is not available right now, so there is no flow chart."
     },
+    "schedule": {
+      "title": "When to discharge",
+      "hint": "Compare the treated effluent with the maximum concentration that keeps the river within each threshold at p25, median, and p75 forecast flow.",
+      "caption": "Screening model using the GloFAS v4 forecast (Open‑Meteo). This is not a calibrated model and does not use machine learning. The admissible concentration follows from the model’s linear response to effluent load and inherits every assumption listed on this page.",
+      "bod": "Admissible BOD₅ (mg/L)",
+      "coliforms": "Admissible coliforms (per 100 mL)",
+      "p25": "p25 flow",
+      "median": "Median flow",
+      "p75": "p75 flow",
+      "current": "After removal: {value}",
+      "chartDescription": "Admissible concentrations by forecast day and flow percentile, compared with the treated concentration. The daily results table includes days with no admissible concentration.",
+      "chartExceeds": "× Treated concentration exceeds the limit",
+      "table": "Daily results",
+      "date": "Forecast date",
+      "exceeds": "{value} · exceeded"
+    },
+    "history": {
+      "title": "Historical runs",
+      "chartTitle": "Estimated share of days exceeding each threshold",
+      "chartDescription": "Share of days by calendar month. Open the monthly results table for the values and admissible BOD₅ concentrations.",
+      "belowDO": "Days below the DO threshold",
+      "aboveColiform": "Days above the coliform threshold",
+      "table": "Monthly results and admissible BOD₅",
+      "month": "Month",
+      "admissibleP10": "p10 flow",
+      "admissibleP50": "p50 flow",
+      "admissibleP90": "p90 flow",
+      "caption": "GloFAS v4 reanalysis, 1997–2022 (<provider>Open‑Meteo</provider>). The estimated share is the fraction of 19 equally weighted monthly flow percentiles (p5–p95, each representing roughly 5% of days) that fail the threshold. This screening model uses no machine learning. It scales natural river flows, so actual flows affected by dam operations may differ."
+    },
+    "reservoir": {
+      "screening": "This annual steady-state screening uses the configured phosphorus load. The flow scenario selector does not affect it, and the model has not been calibrated against monitoring data from {lake}.",
+      "predicted": "Predicted total phosphorus in the reservoir",
+      "range": "{min}–{max} µg/L",
+      "classes": "OECD trophic classes · lower end: {min} · upper end: {max}",
+      "model": "OECD (1982) fixed-boundary model and trophic classes",
+      "load": "Annual total phosphorus load into the reservoir",
+      "tonnesPerYear": "t/yr",
+      "inflow": "Annual inflow",
+      "inflowValue": "{annual} m³/yr ({mean} m³/s mean)",
+      "inflowSource": "GloFAS v4 reanalysis via Open-Meteo Flood API, {from} to {to}",
+      "unavailable": "Not available",
+      "trophic": {
+        "ultraOligotrophic": "Ultra-oligotrophic",
+        "oligotrophic": "Oligotrophic",
+        "mesotrophic": "Mesotrophic",
+        "eutrophic": "Eutrophic",
+        "hypereutrophic": "Hypereutrophic"
+      }
+    },
     "settings": {
       "title": "Model settings",
       "assumption": "assumption",
@@ -581,6 +630,11 @@
       "kbSource": "Coliform decay: {source}"
     },
     "assumptions": {
+      "rating": {
+        "title": "Rating curve at {gauge}",
+        "label": "Stage-to-discharge conversion",
+        "method": "The UNC curve converts the measured stage at {gauge} to flow before scaling it to the outfall. The model uses the GloFAS climatology at that gauge as the reference. The sensitivity range varies Manning roughness. The report targets floods, so accuracy at low flows is unconfirmed."
+      },
       "title": "Assumptions, periods and sources",
       "source": "Source: {source}",
       "notSet": "not set",
@@ -691,6 +745,25 @@
         "p75": "High (p75)"
       }
     },
+    "level": {
+      "label": "Measured level",
+      "stage": "Stage at {gauge}",
+      "reachOnly": "Measured level is available for reaches driven by the {gauge} gauge.",
+      "missing": "Enter the measured stage to run the simulation.",
+      "noFlow": "The river has no flow at this stage, so dilution cannot be simulated.",
+      "unavailable": "The rating curve could not estimate discharge for this stage.",
+      "below": "This stage is below the rating curve’s validity range.",
+      "above": "This stage is above the gauged range. The curve extrapolates discharge.",
+      "lowFlow": "The report targets floods. Accuracy at low flows has yet to be confirmed.",
+      "compare": "Gauge flow at {gauge}",
+      "glofasToday": "Today (GloFAS)",
+      "forecastUnavailable": "GloFAS flow unavailable",
+      "prompt": "Select Measured level and enter a stage.",
+      "posterior": "posterior",
+      "prior": "a priori",
+      "estimate": "Stage {stage} m · {kind} curve",
+      "band": "Roughness sensitivity: {low} to {high}"
+    },
     "pollutants": {
       "do": "Dissolved oxygen",
       "bod": "BOD\u2085",
@@ -724,7 +797,7 @@
       "config": "The simulation could not be set up for this outfall."
     },
     "fullAnalysis": "Full analysis \u2192",
-    "caveat": "Screening model, not calibrated. River flow is the HydroRIVERS 1971\u20132000 natural mean discharge (ignores dams), scaled by GloFAS for the scenario's date.",
+    "caveat": "Screening model pending calibration. River flow starts from the HydroRIVERS 1971–2000 natural mean (ignores dams). Dated and measured-level scenarios scale it using the corresponding flow at the gauge.",
     "attribution": {
       "prefix": "Forecast data:",
       "modified": "Values were modified (scaled and routed by this app)."

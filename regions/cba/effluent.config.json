@@ -15,6 +15,67 @@
       "source": "GloFAS v4 via Open-Meteo Flood API; cell hand-checked 2026-10-29 (DECISSIONS.md Phase E1)"
     }
   ],
+  "ratingCurves": {
+    "centro-civico": {
+      "controls": [
+        {
+          "type": "parabolic",
+          "k": -0.0274427,
+          "a": 7.62758,
+          "c": 2.17526,
+          "b": -0.0274427,
+          "prior": {
+            "n": { "value": 0.025, "plusMinus": 0.01 },
+            "bpM": { "value": 17, "plusMinus": 2 },
+            "hpM": { "value": 1.7, "plusMinus": 0.2 },
+            "s": { "value": 0.0015, "plusMinus": 0.001 },
+            "c": { "value": 2.17, "plusMinus": 0.05 },
+            "k": { "value": 0, "plusMinus": 0.2 }
+          }
+        },
+        {
+          "type": "rectangular",
+          "k": 1.38345,
+          "a": 23.5839,
+          "c": 1.67881,
+          "b": 0.586023,
+          "prior": {
+            "n": { "value": 0.04, "plusMinus": 0.01 },
+            "bwM": { "value": 45, "plusMinus": 2 },
+            "s": { "value": 0.0015, "plusMinus": 0.001 },
+            "c": { "value": 1.67, "plusMinus": 0.05 },
+            "k": { "value": 1.2, "plusMinus": 0.2 }
+          }
+        },
+        {
+          "type": "rectangular",
+          "k": 2.23423,
+          "a": 57.9548,
+          "c": 1.68629,
+          "b": 2.23423,
+          "prior": {
+            "n": { "value": 0.04, "plusMinus": 0.01 },
+            "bwM": { "value": 52, "plusMinus": 1 },
+            "s": { "value": 0.0015, "plusMinus": 0.001 },
+            "c": { "value": 1.67, "plusMinus": 0.05 },
+            "k": { "value": 2.6, "plusMinus": 0.3 }
+          }
+        }
+      ],
+      "matrix": [
+        [true, false, false],
+        [false, true, false],
+        [false, true, true]
+      ],
+      "band": {
+        "low": [0.7142857142857143, 0.8, 0.8],
+        "high": [1.6666666666666667, 1.3333333333333333, 1.3333333333333333]
+      },
+      "validity": { "minStageM": -0.0274427, "maxStageM": 3.83 },
+      "kind": "posterior",
+      "source": "Grosso Ribero, Olivieri & Viotti (2026), Suquía, configuración 2: Tabla 3 (a priori), Ilustración 59 (matrix), final equation immediately after Ilustración 61 (posterior), Ilustración 44 (highest gauging, approximately 3.83 m). Band uses Tabla 3 Manning n ± values."
+    }
+  },
   "gaugeSplit": {
     "upstreamOfReach": 61476496,
     "gauge": "san-roque-inflow",

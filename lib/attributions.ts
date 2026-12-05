@@ -250,6 +250,9 @@ const FLOW_SOURCES: Source[] = [
 export const copernicusNotice = (year: number) =>
   `Contains modified Copernicus Emergency Management Service information ${year}`;
 
+export const uncRatingCitation =
+  "Grosso Ribero, F., Olivieri, L. L., Viotti, M. D. (2026). Estimación del caudal en eventos de crecidas en ríos combinando modelos hidrodinámicos y mediciones remotas. Informe técnico, Ingeniería Ambiental, FCEFyN‑UNC, agosto 2026.";
+
 export const effluentSources = (year: number): Source[] => [
   {
     id: "openmeteo",

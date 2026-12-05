@@ -521,7 +521,7 @@
       "range": "Rango: {lo} a {hi}",
       "noLimit": "sin límite superior",
       "noRemovalEnough": "ninguna remoción alcanza",
-      "sourceFlow": "Caudal del río: media natural HydroRIVERS 1971–2000 (ignora represas), escalada con GloFAS según el escenario",
+      "sourceFlow": "Caudal del río: media natural de HydroRIVERS 1971–2000 (sin considerar represas), escalada con el caudal de la estación para los escenarios por fecha o nivel medido.",
       "sourceKd": "kd: {source}",
       "sourceColiformDecay": "Decaimiento de coliformes: {source}",
       "bandNote": "Los rangos corren el modelo sobre la grilla de 3 × 3 niveles de kd (y del decaimiento de coliformes), kd {kd} por día a 20 °C, y n de Manning {n} ({runs} corridas). n de Manning: {source}",
@@ -529,7 +529,7 @@
     },
     "scenarios": {
       "title": "Comparación de escenarios",
-      "hint": "El mismo efluente y los mismos ajustes con tres caudales del río. Se resalta la columna de tu selección.",
+      "hint": "Cada escenario usa el mismo efluente y los mismos ajustes. Se resalta el escenario seleccionado.",
       "columns": {
         "mean": "Media de largo plazo",
         "today": "Hoy",
@@ -562,6 +562,55 @@
       "loading": "Cargando el pronóstico…",
       "unavailable": "El pronóstico no está disponible ahora, por eso no hay gráfico de caudal."
     },
+    "schedule": {
+      "title": "Cuándo descargar",
+      "hint": "Compará el efluente tratado con la concentración máxima que permite que el río cumpla cada umbral con los caudales pronosticados p25, mediana y p75.",
+      "caption": "Modelo de evaluación preliminar con el pronóstico GloFAS v4 (Open‑Meteo). El modelo no está calibrado y no usa aprendizaje automático. La concentración admisible se obtiene de la respuesta lineal del modelo a la carga del efluente y depende de todos los supuestos indicados en esta página.",
+      "bod": "DBO₅ admisible (mg/L)",
+      "coliforms": "Coliformes admisibles (por 100 mL)",
+      "p25": "Caudal p25",
+      "median": "Caudal mediano",
+      "p75": "Caudal p75",
+      "current": "Tras la remoción: {value}",
+      "chartDescription": "Concentraciones admisibles por día y percentil de caudal, comparadas con la concentración tratada. La tabla de resultados diarios incluye los días sin concentración admisible.",
+      "chartExceeds": "× La concentración tratada supera el límite",
+      "table": "Resultados diarios",
+      "date": "Fecha del pronóstico",
+      "exceeds": "{value} · límite superado"
+    },
+    "history": {
+      "title": "Simulaciones históricas",
+      "chartTitle": "Proporción estimada de días fuera de cada umbral",
+      "chartDescription": "Proporción de días por mes del año. Abrí la tabla de resultados mensuales para ver los valores y las concentraciones admisibles de DBO₅.",
+      "belowDO": "Días por debajo del umbral de OD",
+      "aboveColiform": "Días por encima del umbral de coliformes",
+      "table": "Resultados mensuales y DBO₅ admisible",
+      "month": "Mes",
+      "admissibleP10": "Caudal p10",
+      "admissibleP50": "Caudal p50",
+      "admissibleP90": "Caudal p90",
+      "caption": "Reanálisis GloFAS v4, 1997–2022 (<provider>Open‑Meteo</provider>). La proporción estimada es la fracción de 19 percentiles mensuales de caudal con igual peso (p5–p95, cada uno representa cerca del 5% de los días) en los que no se cumple el umbral. Este modelo de evaluación preliminar no usa aprendizaje automático. Ajusta caudales naturales del río, que pueden diferir de los caudales reales afectados por la operación de las presas."
+    },
+    "reservoir": {
+      "screening": "Esta evaluación preliminar en estado estacionario anual usa la carga de fósforo configurada. El escenario de caudal seleccionado no afecta el resultado. El modelo no se calibró con datos de monitoreo de {lake}.",
+      "predicted": "Fósforo total estimado en el embalse",
+      "range": "{min}–{max} µg/L",
+      "classes": "Estados tróficos según la OCDE · extremo inferior: {min} · extremo superior: {max}",
+      "model": "Modelo de límites fijos y estados tróficos de la OCDE (1982)",
+      "load": "Carga anual de fósforo total que entra al embalse",
+      "tonnesPerYear": "t/año",
+      "inflow": "Aporte anual de agua",
+      "inflowValue": "{annual} m³/año (caudal medio de {mean} m³/s)",
+      "inflowSource": "Reanálisis GloFAS v4 a través de Open-Meteo Flood API, del {from} al {to}",
+      "unavailable": "No disponible",
+      "trophic": {
+        "ultraOligotrophic": "Ultraoligotrófico",
+        "oligotrophic": "Oligotrófico",
+        "mesotrophic": "Mesotrófico",
+        "eutrophic": "Eutrófico",
+        "hypereutrophic": "Hipereutrófico"
+      }
+    },
     "settings": {
       "title": "Ajustes del modelo",
       "assumption": "supuesto",
@@ -581,6 +630,11 @@
       "kbSource": "Decaimiento de coliformes: {source}"
     },
     "assumptions": {
+      "rating": {
+        "title": "Curva altura–caudal en {gauge}",
+        "label": "Conversión de altura a caudal",
+        "method": "La curva de la UNC convierte el nivel medido en {gauge} a caudal antes de escalarlo al tramo de vertido. El modelo usa como referencia la climatología de GloFAS en esa estación. El rango de sensibilidad varía la rugosidad de Manning. El informe se centra en crecidas y la precisión en caudales bajos aún no se ha confirmado."
+      },
       "title": "Supuestos, períodos y fuentes",
       "source": "Fuente: {source}",
       "notSet": "sin dato",
@@ -691,6 +745,25 @@
         "p75": "Alto (p75)"
       }
     },
+    "level": {
+      "label": "Nivel medido",
+      "stage": "Nivel en {gauge}",
+      "reachOnly": "El nivel medido está disponible para los tramos asociados a la estación {gauge}.",
+      "missing": "Ingresa el nivel medido para ejecutar la simulación.",
+      "noFlow": "El río no tiene caudal a este nivel y no se puede simular la dilución.",
+      "unavailable": "La curva altura–caudal no pudo estimar un caudal para este nivel.",
+      "below": "Este nivel está por debajo del rango de validez de la curva altura–caudal.",
+      "above": "Este nivel supera el rango aforado. La curva extrapola el caudal.",
+      "lowFlow": "El informe se centra en crecidas. La precisión en caudales bajos aún no se ha confirmado.",
+      "compare": "Caudal en la estación {gauge}",
+      "glofasToday": "Hoy (GloFAS)",
+      "forecastUnavailable": "Caudal de GloFAS no disponible",
+      "prompt": "Selecciona Nivel medido e ingresa una altura.",
+      "posterior": "a posteriori",
+      "prior": "a priori",
+      "estimate": "Nivel {stage} m · curva {kind}",
+      "band": "Sensibilidad a la rugosidad: de {low} a {high}"
+    },
     "pollutants": {
       "do": "Oxígeno disuelto",
       "bod": "DBO\u2085",
@@ -724,7 +797,7 @@
       "config": "No se pudo preparar la simulación para este vertido."
     },
     "fullAnalysis": "Análisis completo \u2192",
-    "caveat": "Modelo de screening, sin calibrar. El caudal del río es el caudal natural medio 1971\u20132000 de HydroRIVERS (ignora las represas), escalado con GloFAS para la fecha del escenario.",
+    "caveat": "Modelo de evaluación preliminar pendiente de calibración. El caudal del río parte de la media natural de HydroRIVERS 1971–2000 (sin considerar represas). Los escenarios por fecha o nivel medido lo escalan con el caudal correspondiente en la estación.",
     "attribution": {
       "prefix": "Datos de pronóstico:",
       "modified": "Los valores fueron modificados (escalados y propagados por esta aplicación)."

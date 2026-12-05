@@ -4,18 +4,21 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRegion } from "@/components/RegionProvider";
 import {
   INPUT_BOUNDS,
+  levelInputBounds,
   roundInput,
+  roundStageM,
+  type InputBounds,
   type InputField,
 } from "@/lib/effluent/inputs";
-import { getEffluentRegion } from "@/lib/effluent/registry";
+import { stageToDischarge } from "@/lib/effluent/rating";
+import { getEffluentRegion, ratingAtReach } from "@/lib/effluent/registry";
 import {
   effluentFromConfig,
   type EffluentInputField,
 } from "@/lib/effluent/river";
-import { useForecastDates } from "@/lib/effluent/use-run";
+import { useEffluentRun, useForecastDates } from "@/lib/effluent/use-run";
 import { useMapStore } from "@/lib/store";
 import type { EffluentOverrides } from "@/lib/url-state";
-import type { ScenarioSelector } from "@/lib/effluent/forecast";
 
 const FIELDS = [
   "flowM3s",
@@ -28,7 +31,6 @@ const FIELDS = [
 const FALLBACK_DAYS = 7;
 const STATS = ["p25", "median", "p75"] as const;
 type Stat = (typeof STATS)[number];
-type Forecast = Exclude<ScenarioSelector, "mean" | "today">;
 
 const SELECT =
   "border-line bg-panel-glass min-h-10 rounded-md border px-2 text-sm";
@@ -79,6 +81,7 @@ export function EffluentInputs({
   const overrides = useMapStore((s) => s.effluent?.overrides);
   const set = useMapStore((s) => s.setEffluentOverrides);
   const dates = useForecastDates();
+  const run = useEffluentRun();
   const data = getEffluentRegion(region);
   if (!data || reach === null || !overrides) return null;
   const configured = data.config.outfalls.some((o) => o.reach === reach);
@@ -101,21 +104,34 @@ export function EffluentInputs({
     return v;
   };
   const scenario = overrides.scenario;
-  const forecast: Forecast | null =
-    scenario && scenario !== "today" ? scenario : null;
+  const forecast =
+    typeof scenario === "object" && "day" in scenario ? scenario : null;
+  const level =
+    typeof scenario === "object" && "level" in scenario ? scenario : null;
+  const rating = ratingAtReach(data, reach);
+  const ratedGauge = data.config.gauges.find(
+    (g) => data.config.ratingCurves?.[g.id],
+  );
+  const stageM = level?.level ?? null;
+  const stageFlow =
+    rating && stageM !== null ? stageToDischarge(rating.curve, stageM) : null;
+  const levelFailure =
+    run.status === "unavailable" && run.reason === "level" ? run.detail : null;
   const days = Math.max(
     dates?.length ?? FALLBACK_DAYS,
     forecast ? forecast.day + 1 : 0,
   );
-  const scenarioValue =
-    scenario === undefined
-      ? "mean"
+  const scenarioValue = level
+    ? "level"
+    : forecast
+      ? `d${forecast.day}`
       : scenario === "today"
         ? "today"
-        : `d${scenario.day}`;
+        : "mean";
   const pickScenario = (value: string, stat: Stat) => {
     if (value === "mean") set({ scenario: undefined });
     else if (value === "today") set({ scenario: "today" });
+    else if (value === "level") set({ scenario: { level: null } });
     else set({ scenario: { day: Number(value.slice(1)), stat } });
   };
   const removal = overrides.removalPct ?? 0;
@@ -181,7 +197,7 @@ export function EffluentInputs({
           style={{ "--fill": `${removal}%` } as React.CSSProperties}
           className="range-slider"
         />
-        <Limit field="removalPct" unit="%" />
+        <Limit bounds={INPUT_BOUNDS.removalPct} unit="%" />
       </label>
       <div className="flex flex-col gap-2">
         <label className="flex flex-col gap-1">
@@ -202,8 +218,45 @@ export function EffluentInputs({
                   : t("scenario.day", { day: i + 1 })}
               </option>
             ))}
+            <option value="level" disabled={!rating}>
+              {t("level.label")}
+            </option>
           </select>
         </label>
+        {!rating && ratedGauge && (
+          <p className="text-muted text-xs">
+            {t("level.reachOnly", { gauge: ratedGauge.name })}
+          </p>
+        )}
+        {level && rating && (
+          <>
+            <NumberField
+              field="stageM"
+              bounds={levelInputBounds(rating.curve.validity)}
+              label={t("level.stage", { gauge: rating.gauge.name })}
+              unit="m"
+              value={stageM}
+              onCommit={(raw) => {
+                const value = roundStageM(
+                  raw.trim() === "" ? NaN : Number(raw),
+                );
+                set({ scenario: { level: value } });
+                return value;
+              }}
+            />
+            {stageFlow?.outOfRange && (
+              <p className="text-warning text-xs" role="status">
+                {t(`level.${stageFlow.outOfRange}`)}
+              </p>
+            )}
+            {levelFailure && (
+              <p className="text-warning text-sm" role="status">
+                {t(`level.${levelFailure}`)}
+              </p>
+            )}
+            <p className="text-muted text-xs">{t("level.lowFlow")}</p>
+          </>
+        )}
         {forecast && (
           <label className="flex flex-col gap-1">
             <span className="text-muted text-xs">{t("scenario.stat")}</span>
@@ -229,10 +282,10 @@ export function EffluentInputs({
   );
 }
 
-function Limit({ field, unit }: { field: InputField; unit: string }) {
+function Limit({ bounds, unit }: { bounds: InputBounds; unit: string }) {
   const t = useTranslations("effluent");
   const locale = useLocale();
-  const { min, max } = INPUT_BOUNDS[field];
+  const { min, max } = bounds;
   const n = new Intl.NumberFormat(locale);
   return (
     <span className="text-muted text-xs">
@@ -244,21 +297,25 @@ function Limit({ field, unit }: { field: InputField; unit: string }) {
 /** A number field that commits on blur or Enter; `onCommit` returns the stored value, null to revert. */
 export function NumberField({
   field,
+  bounds,
   label,
   unit,
   value,
   placeholder,
   onCommit,
 }: {
-  field: InputField;
   label: string;
   unit: string;
   value: number | null;
   placeholder?: string;
   onCommit: (raw: string) => number | null;
-}) {
+} & (
+  | { field: InputField; bounds?: never }
+  | { field: "stageM"; bounds: InputBounds }
+)) {
   const id = `effluent-${field}`;
   const shown = value === null ? "" : String(value);
+  const limits = field === "stageM" ? bounds : INPUT_BOUNDS[field];
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-sm">
@@ -271,14 +328,22 @@ export function NumberField({
           id={id}
           type="number"
           inputMode="decimal"
-          min={INPUT_BOUNDS[field].min}
-          max={INPUT_BOUNDS[field].max}
-          step="any"
+          min={limits.min}
+          max={limits.max}
+          step={field === "stageM" ? (limits.step ?? "any") : "any"}
           defaultValue={shown}
           placeholder={placeholder}
           onBlur={(e) => {
-            const v = onCommit(e.currentTarget.value);
-            e.currentTarget.value = v === null ? shown : String(v);
+            const input = e.currentTarget;
+            if (
+              field === "stageM" &&
+              (input.validity.rangeUnderflow || input.validity.rangeOverflow)
+            ) {
+              input.reportValidity();
+              return;
+            }
+            const v = onCommit(input.value);
+            input.value = v === null ? shown : String(v);
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
@@ -287,7 +352,7 @@ export function NumberField({
         />
         <span className="text-muted w-16 shrink-0 text-xs">{unit}</span>
       </div>
-      <Limit field={field} unit={unit} />
+      <Limit bounds={limits} unit={unit} />
     </div>
   );
 }

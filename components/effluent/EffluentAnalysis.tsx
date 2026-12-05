@@ -9,7 +9,11 @@ import { EffluentModelSettings } from "@/components/effluent/EffluentModelSettin
 import { EffluentInputs } from "@/components/effluent/EffluentInputs";
 import { EffluentFacts } from "@/components/effluent/EffluentFacts";
 import { EffluentFlowChart } from "@/components/effluent/EffluentFlowChart";
+import { EffluentLevelCompare } from "@/components/effluent/EffluentLevelCompare";
 import { EffluentScenarios } from "@/components/effluent/EffluentScenarios";
+import { EffluentSanRoque } from "@/components/effluent/EffluentSanRoque";
+import { EffluentWhenToDischarge } from "@/components/effluent/EffluentWhenToDischarge";
+import { EffluentHistory } from "@/components/effluent/EffluentHistory";
 import { EffluentRunProvider } from "@/components/effluent/EffluentRunProvider";
 import { EffluentUrlSync } from "@/components/effluent/EffluentUrlSync";
 import { Icon } from "@/components/Icon";
@@ -48,15 +52,21 @@ function Body() {
             <EffluentModelSettings />
           </aside>
           <div className="flex min-w-0 flex-col gap-4">
-            <section className={CARD} aria-busy={run.status === "loading"}>
-              {run.status === "loading" && (
-                <p className="text-muted">{t("loading")}</p>
-              )}
-              {run.status === "unavailable" && <EffluentFailure />}
-              {run.status === "ok" && <EffluentFacts />}
-            </section>
+            {!(run.status === "unavailable" && run.reason === "level") && (
+              <section className={CARD} aria-busy={run.status === "loading"}>
+                {run.status === "loading" && (
+                  <p className="text-muted">{t("loading")}</p>
+                )}
+                {run.status === "unavailable" && <EffluentFailure />}
+                {run.status === "ok" && <EffluentFacts />}
+              </section>
+            )}
             <EffluentProfiles />
             <EffluentScenarios />
+            <EffluentLevelCompare />
+            <EffluentWhenToDischarge />
+            <EffluentSanRoque />
+            <EffluentHistory />
             <EffluentFlowChart />
             <EffluentAssumptions />
           </div>

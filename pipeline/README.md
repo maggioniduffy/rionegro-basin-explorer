@@ -974,6 +974,21 @@ reach; unnamed pieces and same-name pieces are kept. Needs `lines/lines.parquet`
 (fails if missing). `report.json` adds `pieces` (total, kept, droppedByName, droppedByLine,
 reachesWithPieces) and the check `pieceIdsExistInLines`.
 
+### `npm run pipeline:effluent-history -- --region cba`
+
+Uses the gauge cells in `regions/cba/effluent-net.json` to download GloFAS v4 daily discharge from the
+Open-Meteo Flood API for the stored climatology window (1997-01-01 through 2022-07-31, inclusive).
+The step requires `--region` and supports Córdoba only. It fetches gauges sequentially and uses the same
+per-minute rate-limit retries as `pipeline:effluent-net`. It keeps the raw responses under
+`data/work/cba/effluent-history/` for offline, byte-identical reruns.
+
+The published `regions/cba/effluent-history.json` contains each month's non-null day count and flow
+quantiles (p5 to p95 in steps of 5, linearly interpolated between sorted observations and rounded to
+three decimals). The report checks that every month has data, nulls are counted and excluded, quantiles are ordered, dates and
+snapped cells match the net, and the mean daily flow at each gauge is within 1% of its stored
+climatology. The report includes both means and their percentage difference, computed from the original
+daily flows rather than the published quantiles.
+
 Full run order: `download` → `inspect` → `basin` → `rivers` → `candidates` → `osm-names` → `ign` →
 `ign-match` → `named` → `lakes` → `ign-streams` → `ign-layers` → `localities` → `export` → `mask` →
 `subbasins` → `tiles`. For `cba` (R3.4): `lines` → `line-names` → `named` → `ign-streams` → `export`, and the
