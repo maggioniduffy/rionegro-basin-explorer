@@ -1,13 +1,13 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { Card } from "@/components/effluent/analysis/ui";
 import { useRegion } from "@/components/RegionProvider";
 import { effluentSources, uncRatingCitation } from "@/lib/attributions";
 import { getEffluentRegion } from "@/lib/effluent/registry";
 import type { Sourced } from "@/lib/effluent/schema";
 import { useForecast, useForecastDates } from "@/lib/effluent/use-run";
 
-const CARD = "bg-surface border-line-card rounded-[14px] border p-4";
 const LINK = "underline underline-offset-2";
 const MODEL_STEPS = [
   "mixing",
@@ -23,6 +23,14 @@ interface Row {
   label: string;
   value: string;
   source: string;
+}
+
+interface Group {
+  key: string;
+  title: string;
+  /** One line shown on the collapsed row. */
+  summary: string;
+  rows: Row[];
 }
 
 /** The model in words, every config entry with its source, the data periods and the caveats. */
@@ -64,13 +72,15 @@ export function EffluentAssumptions() {
     central: n(r.central),
     high: n(r.high),
   });
-  const groups: { title: string; rows: Row[] }[] = [
+  const groups: Group[] = [
     ...config.gauges.flatMap((gauge) => {
       const curve = config.ratingCurves?.[gauge.id];
       if (!curve) return [];
       return [
         {
+          key: `rating-${gauge.id}`,
           title: t("rating.title", { gauge: gauge.name }),
+          summary: t("summary.rating"),
           rows: [
             {
               label: t("rating.label"),
@@ -82,7 +92,12 @@ export function EffluentAssumptions() {
       ];
     }),
     {
+      key: "coefficients",
       title: t("groups.coefficients"),
+      summary: t("summary.coefficients", {
+        kd: n(c.kdPerDay.central),
+        n: n(c.manningN.central),
+      }),
       rows: [
         {
           label: t("items.kd"),
@@ -141,7 +156,11 @@ export function EffluentAssumptions() {
       ],
     },
     {
+      key: "thresholds",
       title: t("groups.thresholds"),
+      summary: t("summary.thresholds", {
+        value: sc(config.thresholds.doMinMgL, mgL),
+      }),
       rows: [
         {
           label: t("items.doMin"),
@@ -161,7 +180,11 @@ export function EffluentAssumptions() {
       ],
     },
     {
+      key: "background",
       title: t("groups.background"),
+      summary: t("summary.background", {
+        value: sc(config.background.bodMgL, mgL),
+      }),
       rows: [
         {
           label: t("items.bgBod"),
@@ -181,7 +204,12 @@ export function EffluentAssumptions() {
       ],
     },
     ...config.outfalls.map((o) => ({
+      key: `outfall-${o.id}`,
       title: o.name,
+      summary: t("summary.outfall", {
+        flow: sc(o.flowM3s, tn("units.flowM3s")),
+        bod: sc(o.effluent.bodMgL, mgL),
+      }),
       rows: [
         {
           label: t("items.effFlow"),
@@ -215,7 +243,11 @@ export function EffluentAssumptions() {
       ],
     })),
     {
+      key: "lake",
       title: config.lake.name,
+      summary: t("summary.lake", {
+        value: sc(config.lake.tpLoadTPerYr, "t/yr"),
+      }),
       rows: [
         {
           label: t("items.lakeArea"),
@@ -249,53 +281,70 @@ export function EffluentAssumptions() {
     },
   ];
 
+  const marker = (
+    <span aria-hidden className="text-tertiary w-3 shrink-0 text-right">
+      <span className="group-open:hidden">+</span>
+      <span className="hidden group-open:inline">–</span>
+    </span>
+  );
+  const summaryClass =
+    "flex min-h-11 cursor-pointer list-none items-baseline gap-3 py-2.5 text-sm [&::-webkit-details-marker]:hidden";
+  const valueClass = "text-muted ml-auto text-right text-[13px] max-sm:hidden";
+  const bodyClass =
+    "text-muted flex flex-col gap-2 pb-3 text-[13.5px] leading-[1.55]";
+
   return (
-    <section className={`${CARD} flex flex-col gap-5`}>
-      <h2 className="text-lg font-medium">{t("title")}</h2>
+    <Card title={t("title")} className="self-start">
+      <div className="flex flex-col">
+        <details className="group border-line-faint border-t first:border-t-0">
+          <summary className={summaryClass}>
+            {t("model.title")}
+            <span className={valueClass}>{t("summary.model")}</span>
+            {marker}
+          </summary>
+          <ul className={`${bodyClass} list-disc pl-5`}>
+            {MODEL_STEPS.map((k) => (
+              <li key={k}>{t(`model.${k}`, { lake: config.lake.name })}</li>
+            ))}
+          </ul>
+        </details>
 
-      <div className="flex flex-col gap-2">
-        <h3 className="text-muted text-xs font-medium tracking-wide uppercase">
-          {t("model.title")}
-        </h3>
-        <ul className="text-body flex list-disc flex-col gap-1 pl-5 text-sm">
-          {MODEL_STEPS.map((k) => (
-            <li key={k}>{t(`model.${k}`, { lake: config.lake.name })}</li>
-          ))}
-        </ul>
-      </div>
+        <details className="group border-line-faint border-t">
+          <summary className={summaryClass}>
+            {t("periods.title")}
+            <span className={valueClass}>{t("summary.periods")}</span>
+            {marker}
+          </summary>
+          <ul className={`${bodyClass} list-disc pl-5`}>
+            <li>{t("periods.hydrorivers")}</li>
+            <li>{t("periods.glofas")}</li>
+            <li>
+              {fetched
+                ? t("periods.forecast", { date: fetched })
+                : t("periods.noForecast")}
+            </li>
+            <li>{t("periods.effluent")}</li>
+          </ul>
+        </details>
 
-      <div className="flex flex-col gap-2">
-        <h3 className="text-muted text-xs font-medium tracking-wide uppercase">
-          {t("periods.title")}
-        </h3>
-        <ul className="text-body flex list-disc flex-col gap-1 pl-5 text-sm">
-          <li>{t("periods.hydrorivers")}</li>
-          <li>{t("periods.glofas")}</li>
-          <li>
-            {fetched
-              ? t("periods.forecast", { date: fetched })
-              : t("periods.noForecast")}
-          </li>
-          <li>{t("periods.effluent")}</li>
-        </ul>
-      </div>
-
-      <div className="flex flex-col gap-4">
-        <h3 className="text-muted text-xs font-medium tracking-wide uppercase">
-          {t("entries")}
-        </h3>
         {groups.map((g) => (
-          <div key={g.title} className="flex flex-col gap-1">
-            <h4 className="text-sm font-medium">{g.title}</h4>
-            <dl className="flex flex-col">
+          <details key={g.key} className="group border-line-faint border-t">
+            <summary className={summaryClass}>
+              {g.title}
+              <span className={valueClass}>{g.summary}</span>
+              {marker}
+            </summary>
+            <dl className="flex flex-col pb-2">
               {g.rows.map((r) => (
                 <div
                   key={r.label}
                   className="border-line-faint flex flex-col gap-0.5 border-t py-2 first:border-t-0"
                 >
-                  <dt className="flex flex-wrap justify-between gap-x-3 text-sm">
-                    <span>{r.label}</span>
-                    <span className="font-mono tabular-nums">{r.value}</span>
+                  <dt className="flex flex-wrap justify-between gap-x-3 text-[13.5px]">
+                    <span className="text-secondary">{r.label}</span>
+                    <span className="text-text font-mono tabular-nums">
+                      {r.value}
+                    </span>
                   </dt>
                   <dd className="text-muted text-xs break-words">
                     {t("source", { source: r.source })}
@@ -303,27 +352,34 @@ export function EffluentAssumptions() {
                 </div>
               ))}
             </dl>
-          </div>
+          </details>
         ))}
-      </div>
 
-      <div className="text-muted flex flex-col gap-2 text-xs">
-        <p>{t("coverage")}</p>
-        <p>{t("pending")}</p>
-        {openMeteo && glofas && (
-          <p>
-            {tn("attribution.prefix")}{" "}
-            <a href={openMeteo.url} className={LINK}>
-              {openMeteo.credit}
-            </a>{" "}
-            (
-            <a href={openMeteo.license.url} className={LINK}>
-              {openMeteo.license.name}
-            </a>
-            ). {tn("attribution.modified")} {glofas.credit}.
-          </p>
-        )}
+        <details className="group border-line-faint border-t">
+          <summary className={summaryClass}>
+            {t("notes.title")}
+            <span className={valueClass}>{t("summary.notes")}</span>
+            {marker}
+          </summary>
+          <div className={bodyClass}>
+            <p>{t("coverage")}</p>
+            <p>{t("pending")}</p>
+          </div>
+        </details>
       </div>
-    </section>
+      {openMeteo && glofas && (
+        <p className="text-muted border-line-faint mt-1 border-t pt-3 text-xs">
+          {tn("attribution.prefix")}{" "}
+          <a href={openMeteo.url} className={LINK}>
+            {openMeteo.credit}
+          </a>{" "}
+          (
+          <a href={openMeteo.license.url} className={LINK}>
+            {openMeteo.license.name}
+          </a>
+          ). {tn("attribution.modified")} {glofas.credit}.
+        </p>
+      )}
+    </Card>
   );
 }

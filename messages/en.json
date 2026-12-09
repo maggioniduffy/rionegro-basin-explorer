@@ -485,9 +485,8 @@
     "metaTitle": "Discharge analysis",
     "title": "Discharge analysis",
     "intro": "What a discharge into the river does downstream: how far the plume reaches, how low the dissolved oxygen falls and how much load the river can take.",
-    "back": "Back to the map",
-    "loading": "Running the simulation\u2026",
-    "forecastStamp": "Forecast fetched {date} UTC \u00b7 GloFAS via Open\u2011Meteo",
+    "loading": "Running the simulation…",
+    "forecastStamp": "Forecast fetched {date} UTC · GloFAS via Open‑Meteo",
     "profile": {
       "xAxis": "Distance from the outfall ({unit})",
       "mgL": "{n} mg/L",
@@ -510,7 +509,11 @@
       "coliFindingPeak": "Peak {peak} at {km} from the outfall; no coliform threshold is set.",
       "coliThreshold": "Coliform threshold",
       "coliAxis": "Coliforms (per 100 mL)",
-      "coliOff": "Coliforms not simulated — set an effluent coliform value."
+      "coliOff": "Coliforms not simulated — set an effluent coliform value.",
+      "title": "Profile along the river",
+      "tabDo": "Dissolved oxygen",
+      "tabColi": "Coliforms",
+      "more": "Range and method"
     },
     "facts": {
       "title": "Key results",
@@ -525,30 +528,45 @@
       "sourceKd": "kd: {source}",
       "sourceColiformDecay": "Coliform decay: {source}",
       "bandNote": "Ranges run the model over the 3 × 3 grid of kd (and coliform decay) levels, kd {kd} per day at 20 °C, and Manning n {n} ({runs} runs). Manning n: {source}",
-      "bandOff": "The coefficient ranges could not be computed for these inputs."
+      "bandOff": "The coefficient ranges could not be computed for these inputs.",
+      "none": "none possible",
+      "stretch": "Stretch below threshold",
+      "ofTotal": "of {total} simulated",
+      "limitedAt": "limited at {km} downstream",
+      "removalLabel": "Required removal",
+      "treatedWithin": "treated at {value}, within the limit",
+      "treatedAbove": "treated at {value}, above the limit",
+      "above": "<em>{delta} above</em> the {threshold} threshold, {where}",
+      "below": "<em>{delta} below</em> the {threshold} threshold, {where}",
+      "atOutfall": "at the outfall",
+      "atKm": "{km} downstream",
+      "rangeAndSources": "Range and sources"
     },
     "scenarios": {
-      "title": "Scenario comparison",
+      "title": "Scenarios",
       "hint": "Each scenario uses the same effluent and settings. The selected scenario is highlighted.",
       "columns": {
-        "mean": "Long-term mean",
+        "mean": "Mean",
         "today": "Today",
-        "forecast": "Forecast day {day}"
+        "forecast": "Day {day}"
       },
-      "forecastStat": "median (p25 to p75)",
-      "spread": "{lo} to {hi}",
+      "spread": "{lo}–{hi}",
       "unavailable": "unavailable",
       "rows": {
-        "flow": "River flow at the outfall reach",
-        "plume": "Plume length (dissolved oxygen)",
-        "minDo": "Minimum dissolved oxygen",
+        "flow": "River flow",
+        "plume": "Below threshold",
+        "minDo": "Minimum DO",
         "bod": "Admissible BOD₅",
         "removal": "Required removal"
       },
       "values": {
         "none": "none possible",
         "noLimit": "no limit"
-      }
+      },
+      "sameEffluent": "same effluent",
+      "more": "About the scenarios",
+      "forecastNote": "The forecast column shows the median flow, with the p25 to p75 range under each value.",
+      "noneWhy": "“None possible” means no effluent concentration keeps the river above the threshold at that flow, because the effluent’s own oxygen is too low or the river already misses the threshold."
     },
     "flow": {
       "title": "River flow forecast",
@@ -560,7 +578,8 @@
       "legend": "Line: median. Dot: today. Dashed line: climatology mean.",
       "caption": "GloFAS v4 via Open‑Meteo, modelled discharge at the gauge cell; climatology = GloFAS reanalysis mean 1997–2022.",
       "loading": "Loading the forecast…",
-      "unavailable": "The forecast is not available right now, so there is no flow chart."
+      "unavailable": "The forecast is not available right now, so there is no flow chart.",
+      "more": "About the flow forecast"
     },
     "schedule": {
       "title": "When to discharge",
@@ -573,13 +592,18 @@
       "p75": "p75 flow",
       "current": "After removal: {value}",
       "chartDescription": "Admissible concentrations by forecast day and flow percentile, compared with the treated concentration. The daily results table includes days with no admissible concentration.",
-      "chartExceeds": "× Treated concentration exceeds the limit",
+      "chartExceeds": "Treated concentration exceeds the limit",
       "table": "Daily results",
       "date": "Forecast date",
-      "exceeds": "{value} · exceeded"
+      "exceeds": "{value} · exceeded",
+      "meta": "next {days} days · GloFAS",
+      "tabBod": "Admissible BOD₅",
+      "tabColiforms": "Admissible coliforms",
+      "tabFlow": "River flow",
+      "whisker": "p25 to p75 flow"
     },
     "history": {
-      "title": "Historical runs",
+      "title": "Dry-season risk",
       "chartTitle": "Estimated share of days exceeding each threshold",
       "chartDescription": "Share of days by calendar month. Open the monthly results table for the values and admissible BOD₅ concentrations.",
       "belowDO": "Days below the DO threshold",
@@ -589,13 +613,14 @@
       "admissibleP10": "p10 flow",
       "admissibleP50": "p50 flow",
       "admissibleP90": "p90 flow",
-      "caption": "GloFAS v4 reanalysis, 1997–2022 (<provider>Open‑Meteo</provider>). The estimated share is the fraction of 19 equally weighted monthly flow percentiles (p5–p95, each representing roughly 5% of days) that fail the threshold. This screening model uses no machine learning. It scales natural river flows, so actual flows affected by dam operations may differ."
+      "caption": "GloFAS v4 reanalysis, 1997–2022 (<provider>Open‑Meteo</provider>). The estimated share is the fraction of 19 equally weighted monthly flow percentiles (p5–p95, each representing roughly 5% of days) that fail the threshold. This screening model uses no machine learning. It scales natural river flows, so actual flows affected by dam operations may differ.",
+      "meta": "GloFAS reanalysis 1997–2022",
+      "lead": "Share of days the river falls below {threshold}, by month",
+      "legendHalf": "Half the days or more",
+      "more": "How this is computed"
     },
     "reservoir": {
       "screening": "This annual steady-state screening uses the configured phosphorus load. The flow scenario selector does not affect it, and the model has not been calibrated against monitoring data from {lake}.",
-      "predicted": "Predicted total phosphorus in the reservoir",
-      "range": "{min}–{max} µg/L",
-      "classes": "OECD trophic classes · lower end: {min} · upper end: {max}",
       "model": "OECD (1982) fixed-boundary model and trophic classes",
       "load": "Annual total phosphorus load into the reservoir",
       "tonnesPerYear": "t/yr",
@@ -609,7 +634,20 @@
         "mesotrophic": "Mesotrophic",
         "eutrophic": "Eutrophic",
         "hypereutrophic": "Hypereutrophic"
-      }
+      },
+      "meta": "annual steady state · OECD 1982",
+      "tpLabel": "Predicted total phosphorus",
+      "classLabel": "Trophic class",
+      "scale": "OECD trophic classes",
+      "rangeValue": "{min}–{max}",
+      "trophicShort": {
+        "ultraOligotrophic": "Ultra-oligo.",
+        "oligotrophic": "Oligo.",
+        "mesotrophic": "Meso.",
+        "eutrophic": "Eu.",
+        "hypereutrophic": "Hyper."
+      },
+      "more": "Load, inflow and method"
     },
     "settings": {
       "title": "Model settings",
@@ -623,7 +661,11 @@
       "kdNote": "This choice also sets the coliform decay rate.",
       "manningN": "Manning roughness (n)",
       "widthCoef": "Channel width coefficient (a)",
-      "level": { "low": "Low", "central": "Central", "high": "High" },
+      "level": {
+        "low": "Low",
+        "central": "Central",
+        "high": "High"
+      },
       "kdValue": "kd {kd} 1/d at 20 °C, coliforms {kb} 1/d",
       "nValue": "n {n} (dimensionless)",
       "widthValue": "W = {a}·Q^{m}",
@@ -638,7 +680,6 @@
       "title": "Assumptions, periods and sources",
       "source": "Source: {source}",
       "notSet": "not set",
-      "entries": "Model inputs and their sources",
       "model": {
         "title": "The model in words",
         "mixing": "Complete mixing at the outfall and at each confluence: flows add and concentrations are the flow-weighted mean (dilution).",
@@ -698,7 +739,51 @@
         "residence": "{low} to {high} yr"
       },
       "coverage": "The map paints the plume on 138 of the 223 reaches of the model network, where the drawn lines match model reaches; this profile covers all of them.",
-      "pending": "Still pending: the regulatory limits (coliforms in Decreto 847/16; total P and ammonia N in Res. General APRHI 3/2025) and the exact location of the Bajo Grande outfall are unverified, so the model assumes the outfall at the upstream end of its reach."
+      "pending": "Still pending: the regulatory limits (coliforms in Decreto 847/16; total P and ammonia N in Res. General APRHI 3/2025) and the exact location of the Bajo Grande outfall are unverified, so the model assumes the outfall at the upstream end of its reach.",
+      "summary": {
+        "rating": "UNC curve",
+        "coefficients": "kd {kd}/d · n {n} · central",
+        "thresholds": "DO {value}",
+        "background": "BOD {value}",
+        "outfall": "{flow} · BOD₅ {bod}",
+        "lake": "TP load {value}",
+        "model": "screening, not calibrated",
+        "periods": "HydroRIVERS 1971–2000 · GloFAS 1997–2022",
+        "notes": "coverage and pending checks"
+      },
+      "notes": {
+        "title": "Notes"
+      }
+    },
+    "openMap": "Open on the map",
+    "subtitle": "{name} · {km} downstream",
+    "finding": {
+      "at": {
+        "mean": "At the long-term mean flow",
+        "today": "At today’s flow",
+        "forecast": "At the forecast flow for day {day}",
+        "level": "At the measured level"
+      },
+      "above": "{when}, the river stays above {threshold} of dissolved oxygen.",
+      "below": "{when}, the river falls below {threshold} of dissolved oxygen over <neg>{length}</neg>.",
+      "dry": "From {from} to {to} it falls below that level on <neg>{range} of days</neg>.",
+      "dryYear": "Across the year it falls below that level on <neg>{range} of days</neg>."
+    },
+    "inputs": {
+      "title": "Simulation inputs",
+      "riverFlow": "River flow",
+      "today": "Today",
+      "forecast": "Forecast",
+      "day": "Forecast day",
+      "do": "DO",
+      "removal": "Removal",
+      "edit": "Edit effluent",
+      "summary": "{flow} · BOD₅ {bod} · DO {doValue}",
+      "settings": "Model settings",
+      "about": "About these inputs"
+    },
+    "more": {
+      "how": "How this is computed"
     }
   },
   "effluent": {
@@ -709,25 +794,25 @@
     "entryHint": "Or click any reach of the Suquía basin on the map and choose \"Simulate a discharge here\".",
     "outfall": "Outfall",
     "customReach": "Reach {id}",
-    "loading": "Running the simulation\u2026",
+    "loading": "Running the simulation…",
     "unavailable": "The simulation is not available: the discharge forecast could not be loaded, or the inputs cannot be run.",
     "entersLake": "The plume enters {lake}; the model stops there.",
     "mapCoverage": "The map paints the plume only where the drawn lines match model reaches (138 of 223 reaches of the model network); the full profile is on the analysis page.",
     "inputs": "Effluent and flow",
     "reset": "Reset",
     "notSet": "Not simulated",
-    "limit": "UI limit: {min}\u2013{max} {unit}",
+    "limit": "UI limit: {min}–{max} {unit}",
     "defaultsOutfall": "Defaults are the permit-limit scenario of the configured outfall ({name}), not measured values.",
     "defaultsAssumption": "Defaults are the permit-limit assumption of the configured outfall ({name}) applied to this reach, not measured values.",
     "fields": {
       "flowM3s": "Effluent flow",
-      "bodMgL": "BOD\u2085",
+      "bodMgL": "BOD₅",
       "coliformsPer100mL": "Coliforms",
       "doMgL": "Effluent dissolved oxygen",
-      "removalPct": "Treatment removal of BOD\u2085 and coliforms"
+      "removalPct": "Treatment removal of BOD₅ and coliforms"
     },
     "units": {
-      "flowM3s": "m\u00b3/s",
+      "flowM3s": "m³/s",
       "bodMgL": "mg/L",
       "coliformsPer100mL": "per 100 mL",
       "doMgL": "mg/L"
@@ -762,11 +847,12 @@
       "posterior": "posterior",
       "prior": "a priori",
       "estimate": "Stage {stage} m · {kind} curve",
-      "band": "Roughness sensitivity: {low} to {high}"
+      "band": "Roughness sensitivity: {low} to {high}",
+      "more": "Details"
     },
     "pollutants": {
       "do": "Dissolved oxygen",
-      "bod": "BOD\u2085",
+      "bod": "BOD₅",
       "coliforms": "Coliforms"
     },
     "results": {
@@ -777,11 +863,11 @@
       "plumeKmLast": "{km}, up to {last}",
       "minDo": "Minimum dissolved oxygen",
       "minDoValue": "{mgL} mg/L at {km}",
-      "admissibleBod": "Admissible BOD\u2085",
-      "bodValue": "{mgL} mg/L \u00b7 {kgD} kg/d",
+      "admissibleBod": "Admissible BOD₅",
+      "bodValue": "{mgL} mg/L · {kgD} kg/d",
       "admissibleColiforms": "Admissible coliforms",
       "coliformsValue": "{n} per 100 mL",
-      "admissibleValue": "{value} \u00b7 needs {removal} % removal",
+      "admissibleValue": "{value} · needs {removal} % removal",
       "neverBinds": "The threshold is never reached",
       "violates": {
         "effluentDo": "None: the effluent's own oxygen is too low",
@@ -792,11 +878,11 @@
       "forecast": "GloFAS forecast unavailable",
       "useMean": "Use the long-term mean",
       "inputs": "These inputs can't be simulated",
-      "inputsField": "These inputs can't be simulated: check \u201c{field}\u201d",
+      "inputsField": "These inputs can't be simulated: check “{field}”",
       "outsideNet": "This reach is outside the model network.",
       "config": "The simulation could not be set up for this outfall."
     },
-    "fullAnalysis": "Full analysis \u2192",
+    "fullAnalysis": "Full analysis →",
     "caveat": "Screening model pending calibration. River flow starts from the HydroRIVERS 1971–2000 natural mean (ignores dams). Dated and measured-level scenarios scale it using the corresponding flow at the gauge.",
     "attribution": {
       "prefix": "Forecast data:",
@@ -805,7 +891,7 @@
     "card": {
       "range": "{from} to {to} from the outfall",
       "minDo": "Minimum dissolved oxygen",
-      "bodEnd": "BOD\u2085 at reach end",
+      "bodEnd": "BOD₅ at reach end",
       "coliformsEnd": "Coliforms at reach end",
       "mgL": "{n} mg/L",
       "per100mL": "{n} per 100 mL",

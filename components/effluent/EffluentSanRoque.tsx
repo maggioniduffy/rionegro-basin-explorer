@@ -1,10 +1,19 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { Card, Figure, More } from "@/components/effluent/analysis/ui";
 import { useRegion } from "@/components/RegionProvider";
 import { getEffluentRegion } from "@/lib/effluent/registry";
 import { annualInflowM3, lakeBand } from "@/lib/effluent/reservoir";
 import cbaNet from "@/regions/cba/effluent-net.json";
+
+const TROPHIC = [
+  "ultraOligotrophic",
+  "oligotrophic",
+  "mesotrophic",
+  "eutrophic",
+  "hypereutrophic",
+] as const;
 
 // The raw gauge keeps the reanalysis dates, which the parsed net omits.
 const inflow = cbaNet.gauges.find(
@@ -33,6 +42,7 @@ export function EffluentSanRoque() {
 
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
   const n = (value: number) => number.format(value);
+  const whole = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const quantity = (value: number | null, unit: string) =>
     value === null ? t("unavailable") : `${n(value)} ${unit}`;
   const date = new Intl.DateTimeFormat(locale, {
@@ -82,47 +92,79 @@ export function EffluentSanRoque() {
     },
   ];
 
+  // The classes at the two ends of the range; every step between them is marked.
+  const first = endpoints ? TROPHIC.indexOf(endpoints.min.trophic) : -1;
+  const last = endpoints ? TROPHIC.indexOf(endpoints.max.trophic) : -1;
+  const classLabel =
+    endpoints === null
+      ? t("unavailable")
+      : first === last
+        ? t(`trophic.${TROPHIC[first]!}`)
+        : `${t(`trophic.${TROPHIC[first]!}`)} – ${t(`trophic.${TROPHIC[last]!}`)}`;
+
   return (
-    <section
-      aria-label={lake.name}
-      className="bg-surface border-line-card flex flex-col gap-3 rounded-[14px] border p-4"
-    >
-      <h2 className="text-lg font-medium">{lake.name}</h2>
-      <p className="text-secondary text-sm">
-        {t("screening", { lake: lake.name })}
-      </p>
-      <div className="border-line-card flex flex-col gap-1 rounded-xl border p-3">
-        <h3 className="text-muted text-xs font-medium tracking-wide uppercase">
-          {t("predicted")}
-        </h3>
-        <p className="font-mono text-xl font-medium tabular-nums">
-          {band
-            ? t("range", { min: n(band.minUgL), max: n(band.maxUgL) })
-            : t("unavailable")}
-        </p>
-        {endpoints && (
-          <p className="text-secondary text-sm">
-            {t("classes", {
-              min: t(`trophic.${endpoints.min.trophic}`),
-              max: t(`trophic.${endpoints.max.trophic}`),
-            })}
-          </p>
-        )}
-        <p className="text-muted text-xs">
-          {ta("source", { source: t("model") })}
-        </p>
-      </div>
-      <dl className="grid gap-3 sm:grid-cols-2">
-        {rows.map(({ label, value, source }) => (
-          <div key={label} className="border-line-faint border-t pt-2 text-sm">
-            <dt>{label}</dt>
-            <dd className="font-mono tabular-nums">{value}</dd>
-            {source && (
-              <dd className="text-muted text-xs">{ta("source", { source })}</dd>
+    <Card title={lake.name} meta={t("meta")} className="self-start">
+      <div className="flex flex-wrap gap-x-10 gap-y-3">
+        <div>
+          <p className="text-muted text-[13.5px]">{t("tpLabel")}</p>
+          <p className="mt-1 text-[26px] font-medium sm:text-[30px]">
+            {band ? (
+              <Figure
+                value={t("rangeValue", {
+                  min: whole.format(band.minUgL),
+                  max: whole.format(band.maxUgL),
+                })}
+                unit="µg/L"
+              />
+            ) : (
+              <span className="text-muted text-lg">{t("unavailable")}</span>
             )}
-          </div>
-        ))}
-      </dl>
-    </section>
+          </p>
+        </div>
+        <div>
+          <p className="text-muted text-[13.5px]">{t("classLabel")}</p>
+          <p className="mt-1 text-[26px] font-medium sm:text-[30px]">
+            {classLabel}
+          </p>
+        </div>
+      </div>
+      {endpoints && (
+        <ol className="mt-4 grid grid-cols-5 gap-0.5" aria-label={t("scale")}>
+          {TROPHIC.map((key, i) => {
+            const hit = i >= first && i <= last;
+            return (
+              <li
+                key={key}
+                aria-current={hit ? "true" : undefined}
+                aria-label={t(`trophic.${key}`)}
+                className="min-w-0"
+              >
+                <div className={`h-2.5 ${hit ? "bg-warning" : "bg-track"}`} />
+                <span
+                  className={`mt-1.5 block truncate text-xs max-sm:hidden ${hit ? "text-text" : "text-tertiary"}`}
+                >
+                  {t(`trophicShort.${key}`)}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <More label={t("more")}>
+        <p>{t("screening", { lake: lake.name })}</p>
+        <p>{ta("source", { source: t("model") })}</p>
+        <dl className="grid gap-3 sm:grid-cols-2">
+          {rows.map(({ label, value, source }) => (
+            <div key={label} className="border-line-faint border-t pt-2">
+              <dt className="text-secondary">{label}</dt>
+              <dd className="text-text font-mono tabular-nums">{value}</dd>
+              {source && (
+                <dd className="text-xs">{ta("source", { source })}</dd>
+              )}
+            </div>
+          ))}
+        </dl>
+      </More>
+    </Card>
   );
 }

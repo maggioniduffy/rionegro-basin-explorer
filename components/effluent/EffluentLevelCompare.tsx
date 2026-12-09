@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { More } from "@/components/effluent/analysis/ui";
 import { useRegion } from "@/components/RegionProvider";
 import { useFormat } from "@/components/panel/parts";
 import { stageToDischarge } from "@/lib/effluent/rating";
@@ -30,11 +31,11 @@ export function EffluentLevelCompare() {
   const measured = flow && Number.isFinite(flow.highM3s) ? flow : null;
   const n = new Intl.NumberFormat(locale);
   return (
-    <section className="bg-surface border-line-card rounded-[14px] border p-4">
-      <h2 className="text-lg font-medium">
+    <section aria-label={t("compare", { gauge: gauge.name })}>
+      <h3 className="text-[13.5px] font-medium">
         {t("compare", { gauge: gauge.name })}
-      </h2>
-      <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+      </h3>
+      <dl className="mt-2 grid grid-cols-2 gap-3 text-[13.5px]">
         <div>
           <dt className="text-secondary">{t("glofasToday")}</dt>
           <dd className="mt-1 font-mono tabular-nums">
@@ -84,7 +85,9 @@ export function EffluentLevelCompare() {
           )}
         </div>
       </dl>
-      <p className="text-muted mt-3 text-xs">{t("lowFlow")}</p>
+      <More label={t("more")} className="mt-1">
+        <p>{t("lowFlow")}</p>
+      </More>
     </section>
   );
 }
