@@ -9,6 +9,8 @@ import { flowNetPubSchema, type FlowNetPub } from "./net-pub-schema";
 import {
   flowIndexSchema,
   flowSectionSchema,
+  isFlowNetId,
+  LAKE_NET_ID,
   parseSectionId,
   type FlowIndex,
   type FlowSection,
@@ -31,11 +33,14 @@ export function flowPaths(region: RegionId, versions = FLOW_VERSIONS) {
   };
 }
 
-/** public/flow/<region>/nets.json: the sections that have a published net, and the reservoir ones. */
-const netsManifestSchema = z.strictObject({
+/** public/flow/<region>/nets.json: published nets and their reservoir section membership. */
+export const netsManifestSchema = z.strictObject({
   region: z.string().min(1),
   ids: z.array(z.string()),
   reservoirSections: z.array(z.string()),
+  groups: z
+    .record(z.string().regex(LAKE_NET_ID), z.array(flowSectionSchema.shape.id))
+    .optional(),
 });
 export type FlowNets = z.infer<typeof netsManifestSchema>;
 
@@ -45,14 +50,29 @@ const noNets = (region: RegionId): FlowNets => ({
   reservoirSections: [],
 });
 
+/** A lake group takes precedence over any individually published section net. */
+export function netIdForSection(
+  nets: FlowNets,
+  sectionId: string,
+): string | null {
+  for (const [netId, members] of Object.entries(nets.groups ?? {})) {
+    if (members.includes(sectionId)) return netId;
+  }
+  return nets.ids.includes(sectionId) ? sectionId : null;
+}
+
 /**
  * Whether the flow view offers a section: flowable in the index, or a reservoir section the
  * nets manifest lists (those animate on their net and drift). The single place that decides.
  */
-export const isSectionFlowable = (
+export function isSectionFlowable(
   entry: { id: string; flowable: boolean },
-  nets: Pick<FlowNets, "reservoirSections">,
-) => entry.flowable || nets.reservoirSections.includes(entry.id);
+  nets: FlowNets,
+): boolean {
+  if (entry.flowable || nets.reservoirSections.includes(entry.id)) return true;
+  const netId = netIdForSection(nets, entry.id);
+  return netId !== null && netId !== entry.id;
+}
 
 const indexes = new Map<RegionId, Promise<FlowIndex | null>>();
 const sections = new Map<string, Promise<FlowSection | null>>();
@@ -60,6 +80,7 @@ const sections = new Map<string, Promise<FlowSection | null>>();
 const loadedIndexes = new Map<RegionId, FlowIndex>();
 const loadedSections = new Map<string, FlowSection>();
 const netsManifests = new Map<RegionId, Promise<FlowNets>>();
+const loadedNetsManifests = new Map<RegionId, FlowNets>();
 const nets = new Map<string, Promise<FlowNetPub | null>>();
 const loadedNets = new Map<string, FlowNetPub>();
 
@@ -88,6 +109,10 @@ export function loadNets(region: RegionId): Promise<FlowNets> {
           throw new Error("flow nets manifest: unexpected shape");
         return parsed.data;
       })
+      .then((manifest) => {
+        loadedNetsManifests.set(region, manifest);
+        return manifest;
+      })
       .catch((err: unknown) => {
         console.error(err);
         netsManifests.delete(region);
@@ -98,21 +123,21 @@ export function loadNets(region: RegionId): Promise<FlowNets> {
   return p;
 }
 
-/** One published net; null for an id that isn't a section id, or on a failed load. */
+/** One published net, cached by net id so all members share one request and result. */
 export function loadNet(
   region: RegionId,
-  id: string,
+  netId: string,
 ): Promise<FlowNetPub | null> {
   const paths = flowPaths(region);
-  if (!paths || !parseSectionId(id)) return Promise.resolve(null);
-  const key = `${region}/${id}`;
+  if (!paths || !isFlowNetId(netId)) return Promise.resolve(null);
+  const key = `${region}/${netId}`;
   let p = nets.get(key);
   if (!p) {
-    p = fetchJson(paths.net(id))
+    p = fetchJson(paths.net(netId))
       .then((raw) => {
         const parsed = flowNetPubSchema.safeParse(raw);
         if (!parsed.success || parsed.data.region !== region)
-          throw new Error(`flow net ${id}: bad shape`);
+          throw new Error(`flow net ${netId}: bad shape`);
         loadedNets.set(key, parsed.data);
         return parsed.data;
       })
@@ -126,9 +151,12 @@ export function loadNet(
   return p;
 }
 
-/** The net if it has already loaded. */
-export const peekNet = (region: RegionId, id: string) =>
-  loadedNets.get(`${region}/${id}`);
+/** The section's net if both the manifest and the resolved net have loaded. */
+export function peekNet(region: RegionId, sectionId: string) {
+  const manifest = loadedNetsManifests.get(region);
+  const netId = manifest && netIdForSection(manifest, sectionId);
+  return netId ? loadedNets.get(`${region}/${netId}`) : undefined;
+}
 
 /**
  * The region's section index; null if the region has no flow data or it can't be loaded.

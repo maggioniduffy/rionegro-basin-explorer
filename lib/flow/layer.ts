@@ -65,7 +65,11 @@ export interface FlowController extends PlaybackController {
    * its network (branches, reservoir drift); without one, or if the net seeds none, on the
    * section's track as in F1.
    */
-  setSection(section: FlowSection | null, net?: FlowNetPub | null): void;
+  setSection(
+    section: FlowSection | null,
+    net?: FlowNetPub | null,
+    minZoom?: number,
+  ): void;
 }
 
 export interface TrackFlowController extends PlaybackController {
@@ -251,6 +255,7 @@ export function createFlowLayer(options?: TrackFlowOptions): {
   let multiplier = 1;
   let animating = false;
   let lastT: number | null = null;
+  let minZoom = FLOW_MIN_ZOOM;
 
   const maxLineVerts = particleCount * (FLOW_TRAIL - 1) * 2;
   const lineData = new Float32Array(maxLineVerts * FLOW_VERTEX_FLOATS);
@@ -341,7 +346,8 @@ export function createFlowLayer(options?: TrackFlowOptions): {
 
   const sectionController: FlowController = {
     ...playback,
-    setSection(section, net) {
+    setSection(section, net, sectionMinZoom = FLOW_MIN_ZOOM) {
+      minZoom = sectionMinZoom;
       lastT = null;
       network = null;
       if (!section) {
@@ -460,7 +466,7 @@ export function createFlowLayer(options?: TrackFlowOptions): {
         1,
         Math.max(
           0,
-          (map.getZoom() - (FLOW_MIN_ZOOM - FLOW_FADE_ZOOMS)) / FLOW_FADE_ZOOMS,
+          (map.getZoom() - (minZoom - FLOW_FADE_ZOOMS)) / FLOW_FADE_ZOOMS,
         ),
       );
       // Animate only with a section, while it is visible and on screen, so a paused,

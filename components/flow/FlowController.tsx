@@ -3,13 +3,18 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useEffect, useRef } from "react";
 import { useRegion } from "@/components/RegionProvider";
-import { FLOW_MAXZOOM, FLOW_MIN_ZOOM } from "@/lib/flow/config";
+import {
+  FLOW_MAXZOOM,
+  FLOW_MIN_ZOOM,
+  RESERVOIR_FLOW_MIN_ZOOM,
+} from "@/lib/flow/config";
 import {
   flowPaths,
   loadFlowIndex,
   loadNet,
   loadNets,
   loadSection,
+  netIdForSection,
   peekFlowIndex,
   peekSection,
 } from "@/lib/flow/data";
@@ -19,6 +24,7 @@ import {
   FLOW_BEFORE_ID,
   FLOW_LAYER_ID,
 } from "@/lib/flow/layer";
+import type { FlowNetPub } from "@/lib/flow/net-pub-schema";
 import { distanceToTrackM, findSection } from "@/lib/flow/pick";
 import type { FlowSection } from "@/lib/flow/schema";
 import { MAP_MAXZOOM } from "@/lib/map/config";
@@ -60,7 +66,10 @@ export function FlowController({
     const { layer, controller } = createFlowLayer();
     map.addLayer(layer, FLOW_BEFORE_ID);
 
-    let current: FlowSection | null = null;
+    let current: { section: FlowSection; groupNet: FlowNetPub | null } | null =
+      null;
+    const minZoom = () =>
+      current?.groupNet ? RESERVOIR_FLOW_MIN_ZOOM : FLOW_MIN_ZOOM;
     // Latest request wins; a slow load of an earlier section is dropped.
     let token = 0;
     let fitting = false;
@@ -72,6 +81,17 @@ export function FlowController({
         tracks.set(section.id, t);
       }
       return t;
+    };
+
+    const fitCurrent = () => {
+      if (!current) return;
+      useMapStore.setState({ flowFitPending: false });
+      fitting = true;
+      map.fitBounds(current.groupNet?.bbox ?? current.section.bbox, {
+        padding: paddingRef.current(),
+        maxZoom: FLOW_MAXZOOM,
+        duration: 800,
+      });
     };
 
     const show = async (id: string | null) => {
@@ -93,10 +113,11 @@ export function FlowController({
       // The index's flowable already counts the nets manifest's reservoir sections, which the
       // section file itself marks as not flowable.
       const manifest = await loadNets(region);
+      const netId = netIdForSection(manifest, id);
       const [section, net] = await Promise.all([
         loadSection(region, id),
         // A failed net load logs (in loadNet); flowable sections fall back to the F1 track.
-        manifest.ids.includes(id) ? loadNet(region, id) : null,
+        netId ? loadNet(region, netId) : null,
       ]);
       if (mine !== token) return;
       // Only a section flowable on its own may fall back to the F1 track; a reservoir section
@@ -105,23 +126,19 @@ export function FlowController({
         useMapStore.getState().exitFlow();
         return;
       }
-      current = section;
-      controller.setSection(section, net);
-      const store = useMapStore.getState();
-      if (store.flowFitPending) {
-        useMapStore.setState({ flowFitPending: false });
-        fitting = true;
-        map.fitBounds(section.bbox, {
-          padding: paddingRef.current(),
-          maxZoom: FLOW_MAXZOOM,
-          duration: 800,
-        });
-      }
+      const previousMinZoom = minZoom();
+      const groupNet = netId !== id ? net : null;
+      const keepParticles = groupNet && groupNet === current?.groupNet;
+      current = { section, groupNet };
+      if (!keepParticles) controller.setSection(section, net, minZoom());
+      if (useMapStore.getState().flowFitPending) fitCurrent();
+      if (minZoom() !== previousMinZoom) onZoom();
       // The neighbours are what a pan can switch to; have them ready.
       for (const n of [section.prev, section.next]) {
         if (!n) continue;
         void loadSection(region, n);
-        if (manifest.ids.includes(n)) void loadNet(region, n);
+        const neighborNetId = netIdForSection(manifest, n);
+        if (neighborNetId) void loadNet(region, neighborNetId);
       }
     };
 
@@ -130,7 +147,8 @@ export function FlowController({
         fitting = false;
         return;
       }
-      if (!current || map.getZoom() < FLOW_MIN_ZOOM) return;
+      if (!current || map.getZoom() < minZoom()) return;
+      const { section } = current;
       const c = map.getCenter();
       const [mx, my] = lngLatToMercator(c.lng, c.lat);
       const distance = (section: FlowSection) => {
@@ -138,9 +156,9 @@ export function FlowController({
         return distanceToTrackM(track, mx - track.originX, my - track.originY);
       };
       const index = peekFlowIndex(region);
-      let best: FlowSection = current;
-      let bestD = distance(current);
-      for (const n of [current.prev, current.next]) {
+      let best = section;
+      let bestD = distance(section);
+      for (const n of [section.prev, section.next]) {
         const other = n ? peekSection(region, n) : undefined;
         const entry = index && n ? findSection(index, n) : null;
         if (!other || !entry?.section.flowable) continue;
@@ -150,7 +168,7 @@ export function FlowController({
           bestD = d;
         }
       }
-      if (best !== current)
+      if (best !== section)
         useMapStore.getState().enterFlow(best.id, { fit: false });
     };
     map.on("moveend", onMoveEnd);
@@ -159,7 +177,7 @@ export function FlowController({
     const onZoom = () => {
       const out =
         useMapStore.getState().flowSection !== null &&
-        map.getZoom() < FLOW_MIN_ZOOM;
+        map.getZoom() < minZoom();
       if (out !== useMapStore.getState().flowZoomedOut)
         useMapStore.getState().setFlowZoomedOut(out);
     };
@@ -190,15 +208,8 @@ export function FlowController({
         controller.setPlaying(s.flowPlaying);
       if (s.flowSection === prev.flowSection) {
         // "Zoom back in" re-enters the same section: fit again without reloading it.
-        if (current && s.flowSection === current.id && s.flowFitPending) {
-          useMapStore.setState({ flowFitPending: false });
-          fitting = true;
-          map.fitBounds(current.bbox, {
-            padding: paddingRef.current(),
-            maxZoom: FLOW_MAXZOOM,
-            duration: 800,
-          });
-        }
+        if (s.flowSection === current?.section.id && s.flowFitPending)
+          fitCurrent();
         return;
       }
       if (!prev.flowSection && s.flowSection) enter();

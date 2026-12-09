@@ -24,7 +24,10 @@ export const FLOW_SPEEDS = [0.5, 1, 2, 4] as const;
 /** Flow mode starts below this zoom (a 4 km window fits at about z14). Provisional. */
 export const FLOW_MIN_ZOOM = 12;
 
-/** Zoom range over which the particle layer fades in at FLOW_MIN_ZOOM. Provisional. */
+/** El Chocón fits near z9.1 in a 1200 × 800 viewport with desktop selection padding. */
+export const RESERVOIR_FLOW_MIN_ZOOM = 9;
+
+/** Zoom range over which the particle layer fades in at the active flow minimum. */
 export const FLOW_FADE_ZOOMS = 0.5;
 
 /** Map max zoom while flow mode is on (owner decision F1; 13 is restored on exit). */
