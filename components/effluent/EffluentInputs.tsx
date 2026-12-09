@@ -3,34 +3,20 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useRegion } from "@/components/RegionProvider";
 import {
+  EFFLUENT_FIELDS,
+  FORECAST_STATS,
+  useEffluentInputs,
+  type ForecastStat,
+  type ScenarioKind,
+} from "@/components/effluent/use-effluent-inputs";
+import {
   INPUT_BOUNDS,
   levelInputBounds,
-  roundInput,
-  roundStageM,
   type InputBounds,
   type InputField,
 } from "@/lib/effluent/inputs";
-import { stageToDischarge } from "@/lib/effluent/rating";
-import { getEffluentRegion, ratingAtReach } from "@/lib/effluent/registry";
-import {
-  effluentFromConfig,
-  type EffluentInputField,
-} from "@/lib/effluent/river";
-import { useEffluentRun, useForecastDates } from "@/lib/effluent/use-run";
+import { getEffluentRegion } from "@/lib/effluent/registry";
 import { useMapStore } from "@/lib/store";
-import type { EffluentOverrides } from "@/lib/url-state";
-
-const FIELDS = [
-  "flowM3s",
-  "bodMgL",
-  "coliformsPer100mL",
-  "doMgL",
-] as const satisfies readonly EffluentInputField[];
-
-/** Forecast days offered before a forecast is fetched (the API is asked for more). */
-const FALLBACK_DAYS = 7;
-const STATS = ["p25", "median", "p75"] as const;
-type Stat = (typeof STATS)[number];
 
 const SELECT =
   "border-line bg-panel-glass min-h-10 rounded-md border px-2 text-sm";
@@ -76,76 +62,35 @@ export function EffluentInputs({
   outfallPicker?: boolean;
 }) {
   const t = useTranslations("effluent");
-  const region = useRegion();
-  const reach = useMapStore((s) => s.effluent?.reach ?? null);
-  const overrides = useMapStore((s) => s.effluent?.overrides);
-  const set = useMapStore((s) => s.setEffluentOverrides);
-  const dates = useForecastDates();
-  const run = useEffluentRun();
-  const data = getEffluentRegion(region);
-  if (!data || reach === null || !overrides) return null;
-  const configured = data.config.outfalls.some((o) => o.reach === reach);
-  const base =
-    data.config.outfalls.find((o) => o.reach === reach) ??
-    data.config.outfalls[0];
-  if (!base) return null;
-  const defaults = effluentFromConfig(data.config, base.id);
-
-  const commit = (field: InputField, raw: string, dflt: number | null) => {
-    // An empty field clears the override when the default is "not simulated" (null).
-    if (raw.trim() === "" && dflt === null) {
-      set({ [field]: undefined });
-      return null;
-    }
-    const n = raw.trim() === "" ? NaN : Number(raw);
-    const v = roundInput(field, n);
-    if (v === null) return null;
-    set({ [field]: v === dflt ? undefined : v });
-    return v;
+  const inputs = useEffluentInputs();
+  if (!inputs) return null;
+  const {
+    overrides,
+    dates,
+    base,
+    configured,
+    defaults,
+    commit,
+    forecast,
+    level,
+    rating,
+    ratedGauge,
+    stageM,
+    stageFlow,
+    levelFailure,
+    days,
+    scenarioKind,
+    removal,
+    hasOverride,
+  } = inputs;
+  const scenarioValue =
+    scenarioKind === "forecast" && forecast ? `d${forecast.day}` : scenarioKind;
+  const pickScenario = (value: string, stat: ForecastStat) => {
+    if (value.startsWith("d"))
+      inputs.pickScenario("forecast", Number(value.slice(1)), stat);
+    else inputs.pickScenario(value as ScenarioKind);
   };
-  const scenario = overrides.scenario;
-  const forecast =
-    typeof scenario === "object" && "day" in scenario ? scenario : null;
-  const level =
-    typeof scenario === "object" && "level" in scenario ? scenario : null;
-  const rating = ratingAtReach(data, reach);
-  const ratedGauge = data.config.gauges.find(
-    (g) => data.config.ratingCurves?.[g.id],
-  );
-  const stageM = level?.level ?? null;
-  const stageFlow =
-    rating && stageM !== null ? stageToDischarge(rating.curve, stageM) : null;
-  const levelFailure =
-    run.status === "unavailable" && run.reason === "level" ? run.detail : null;
-  const days = Math.max(
-    dates?.length ?? FALLBACK_DAYS,
-    forecast ? forecast.day + 1 : 0,
-  );
-  const scenarioValue = level
-    ? "level"
-    : forecast
-      ? `d${forecast.day}`
-      : scenario === "today"
-        ? "today"
-        : "mean";
-  const pickScenario = (value: string, stat: Stat) => {
-    if (value === "mean") set({ scenario: undefined });
-    else if (value === "today") set({ scenario: "today" });
-    else if (value === "level") set({ scenario: { level: null } });
-    else set({ scenario: { day: Number(value.slice(1)), stat } });
-  };
-  const removal = overrides.removalPct ?? 0;
-  const clear: Partial<EffluentOverrides> = {
-    flowM3s: undefined,
-    bodMgL: undefined,
-    coliformsPer100mL: undefined,
-    doMgL: undefined,
-    removalPct: undefined,
-    scenario: undefined,
-  };
-  const hasOverride = Object.keys(clear).some(
-    (k) => overrides[k as keyof EffluentOverrides] !== undefined,
-  );
+  const clear = inputs.clear;
 
   return (
     <section className="flex flex-col gap-3" aria-label={t("inputs")}>
@@ -157,7 +102,7 @@ export function EffluentInputs({
         <button
           type="button"
           disabled={!hasOverride}
-          onClick={() => set(clear)}
+          onClick={clear}
           className="border-line min-h-10 rounded-md border px-3 text-sm disabled:opacity-50"
         >
           {t("reset")}
@@ -168,7 +113,7 @@ export function EffluentInputs({
           name: base.name,
         })}
       </p>
-      {FIELDS.map((field) => (
+      {EFFLUENT_FIELDS.map((field) => (
         <NumberField
           key={field}
           field={field}
@@ -191,8 +136,7 @@ export function EffluentInputs({
           step={INPUT_BOUNDS.removalPct.step ?? 1}
           value={removal}
           onChange={(e) => {
-            const v = roundInput("removalPct", Number(e.target.value));
-            if (v !== null) set({ removalPct: v === 0 ? undefined : v });
+            inputs.commitRemoval(e.target.value);
           }}
           style={{ "--fill": `${removal}%` } as React.CSSProperties}
           className="range-slider"
@@ -237,10 +181,7 @@ export function EffluentInputs({
               unit="m"
               value={stageM}
               onCommit={(raw) => {
-                const value = roundStageM(
-                  raw.trim() === "" ? NaN : Number(raw),
-                );
-                set({ scenario: { level: value } });
+                const value = inputs.commitStage(raw);
                 return value;
               }}
             />
@@ -264,12 +205,14 @@ export function EffluentInputs({
               className={SELECT}
               value={forecast.stat}
               onChange={(e) =>
-                set({
-                  scenario: { day: forecast.day, stat: e.target.value as Stat },
-                })
+                inputs.pickScenario(
+                  "forecast",
+                  forecast.day,
+                  e.target.value as ForecastStat,
+                )
               }
             >
-              {STATS.map((s) => (
+              {FORECAST_STATS.map((s) => (
                 <option key={s} value={s}>
                   {t(`scenario.stats.${s}`)}
                 </option>

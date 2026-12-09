@@ -1,7 +1,8 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
+import { useChartWidth } from "@/components/effluent/charts/use-width";
 import { useFormat } from "@/components/panel/parts";
 import { useMapStore } from "@/lib/store";
 import { KM_PER_MI } from "@/lib/units";
@@ -22,6 +23,8 @@ export interface ChartBand {
 export interface ChartRef {
   value: number;
   label: string;
+  /** A secondary reference (saturation): fainter than a threshold. */
+  soft?: boolean;
 }
 
 interface Props {
@@ -34,8 +37,8 @@ interface Props {
   /** Horizontal reference lines (thresholds, saturation). */
   refs?: ChartRef[];
   /** A marked point (the minimum DO). */
-  mark?: { km: number; value: number; label: string };
-  /** Y axis title, with its unit. */
+  mark?: { km: number; value: number; label: string; breach?: boolean };
+  /** Y axis title, with its unit; drawn horizontally above the axis. */
   yLabel: string;
   yScale?: "linear" | "log";
   /** A value with its unit, for the readout. */
@@ -47,8 +50,9 @@ interface Props {
   pickLabel?: (reachId: number, fromKm: number, toKm: number) => string;
 }
 
-const HEIGHT = 260;
-const M = { left: 56, right: 10, top: 14, bottom: 44 };
+/** Chart height by width: shorter on phones, with the same 11px text. */
+const heightFor = (width: number) => (width < 480 ? 200 : 260);
+const M = { left: 44, right: 10, top: 24, bottom: 44 };
 /** Lowest decade of the log axis: coliforms can decay to ~1e-8 /100 mL, which would add 15+ empty decades. */
 const LOG_FLOOR_DECADE = -2;
 const MAX_LOG_TICKS = 6;
@@ -87,20 +91,11 @@ export function ProfileChart({
   const nf = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   const imperial = useMapStore((s) => s.units) === "imperial";
   const uid = useId();
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(600);
+  const [ref, measured] = useChartWidth<HTMLDivElement>();
+  const width = measured ?? 600;
   const [active, setActive] = useState<number | null>(null);
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => {
-      if (e) setWidth(Math.max(240, Math.floor(e.contentRect.width)));
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
+  const HEIGHT = heightFor(width);
   const log = yScale === "log";
   const kmUnit = imperial ? 1 / KM_PER_MI : 1;
   const plot = {
@@ -206,174 +201,188 @@ export function ProfileChart({
 
   return (
     <div ref={ref} className="w-full min-w-0">
-      <svg
-        role="group"
-        aria-labelledby={`${uid}t ${uid}d`}
-        viewBox={`0 0 ${width} ${HEIGHT}`}
-        width="100%"
-        height={HEIGHT}
-        className="block overflow-visible"
-        onPointerMove={(e) => setActive(nearest(e.clientX, e.currentTarget))}
-        onPointerLeave={() => setActive(null)}
+      <div
+        className="relative w-full min-w-0 overflow-hidden"
+        style={{ height: HEIGHT }}
       >
-        <title id={`${uid}t`}>{title}</title>
-        <desc id={`${uid}d`}>{desc}</desc>
-        {/* The drawing is one image; the focusable pickers stay outside it (img hides its children from AT). */}
-        <g role="img" aria-labelledby={`${uid}t ${uid}d`}>
-          {geo.ticks.map((v) => (
-            <g key={v}>
-              <line
-                x1={M.left}
-                x2={M.left + plot.w}
-                y1={yOf(v)}
-                y2={yOf(v)}
-                stroke="var(--border)"
-              />
-              <text
-                x={M.left - 6}
-                y={yOf(v)}
-                dy="0.32em"
-                textAnchor="end"
-                fontSize="11"
-                fill="var(--text-secondary)"
-                className="tabular-nums"
-              >
-                {tick(v)}
-              </text>
-            </g>
-          ))}
-          {geo.xTicks.map((v) => (
-            <text
-              key={v}
-              x={xOf(v / kmUnit)}
-              y={M.top + plot.h + 16}
-              textAnchor="middle"
-              fontSize="11"
-              fill="var(--text-secondary)"
-              className="tabular-nums"
-            >
-              {nf.format(v)}
-            </text>
-          ))}
-          <text
-            x={M.left + plot.w / 2}
-            y={HEIGHT - 6}
-            textAnchor="middle"
-            fontSize="11"
-            fill="var(--text-secondary)"
+        {measured !== null && (
+          <svg
+            role="group"
+            aria-labelledby={`${uid}t ${uid}d`}
+            viewBox={`0 0 ${width} ${HEIGHT}`}
+            width="100%"
+            height={HEIGHT}
+            className="absolute top-0 left-0 overflow-visible"
+            onPointerMove={(e) =>
+              setActive(nearest(e.clientX, e.currentTarget))
+            }
+            onPointerLeave={() => setActive(null)}
           >
-            {t("xAxis", { unit: imperial ? "mi" : "km" })}
-          </text>
-          <text
-            transform={`translate(12 ${M.top + plot.h / 2}) rotate(-90)`}
-            textAnchor="middle"
-            fontSize="11"
-            fill="var(--text-secondary)"
-          >
-            {yLabel}
-          </text>
-          {area && <path d={area} fill={BAND_FILL} stroke="none" />}
-          {refs.map((r) => (
-            <g key={r.label}>
-              <line
-                x1={M.left}
-                x2={M.left + plot.w}
-                y1={yOf(r.value)}
-                y2={yOf(r.value)}
-                stroke="var(--warning)"
-                strokeDasharray="5 4"
-              />
+            <title id={`${uid}t`}>{title}</title>
+            <desc id={`${uid}d`}>{desc}</desc>
+            {/* The drawing is one image; the focusable pickers stay outside it (img hides its children from AT). */}
+            <g role="img" aria-labelledby={`${uid}t ${uid}d`}>
+              {geo.ticks.map((v) => (
+                <g key={v}>
+                  <line
+                    x1={M.left}
+                    x2={M.left + plot.w}
+                    y1={yOf(v)}
+                    y2={yOf(v)}
+                    stroke="var(--border)"
+                  />
+                  <text
+                    x={M.left - 6}
+                    y={yOf(v)}
+                    dy="0.32em"
+                    textAnchor="end"
+                    fontSize="11"
+                    fill="var(--text-secondary)"
+                    className="tabular-nums"
+                  >
+                    {tick(v)}
+                  </text>
+                </g>
+              ))}
+              {geo.xTicks.map((v) => (
+                <text
+                  key={v}
+                  x={xOf(v / kmUnit)}
+                  y={M.top + plot.h + 16}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fill="var(--text-secondary)"
+                  className="tabular-nums"
+                >
+                  {nf.format(v)}
+                </text>
+              ))}
               <text
-                x={M.left + plot.w}
-                y={yOf(r.value) - 4}
-                textAnchor="end"
+                x={M.left + plot.w / 2}
+                y={HEIGHT - 6}
+                textAnchor="middle"
                 fontSize="11"
                 fill="var(--text-secondary)"
               >
-                {r.label}
+                {t("xAxis", { unit: imperial ? "mi" : "km" })}
               </text>
-            </g>
-          ))}
-          <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2" />
-          {mark && (
-            <g>
-              <circle
-                cx={xOf(mark.km)}
-                cy={yOf(mark.value)}
-                r="5"
-                fill="var(--warning)"
-                stroke="var(--background)"
-                strokeWidth="1.5"
-              />
               <text
-                x={Math.min(xOf(mark.km) + 8, M.left + plot.w)}
-                y={yOf(mark.value) + 16}
-                textAnchor={
-                  xOf(mark.km) + 8 > M.left + plot.w - 90 ? "end" : "start"
-                }
+                x={0}
+                y={10}
+                textAnchor="start"
                 fontSize="11"
-                fill="var(--foreground)"
+                fill="var(--text-secondary)"
               >
-                {mark.label}
+                {yLabel}
               </text>
-            </g>
-          )}
-          {shown && (
-            <g pointerEvents="none">
-              <line
-                x1={xOf(shown.km)}
-                x2={xOf(shown.km)}
-                y1={M.top}
-                y2={M.top + plot.h}
-                stroke="var(--text-secondary)"
-                strokeDasharray="2 3"
+              {area && <path d={area} fill={BAND_FILL} stroke="none" />}
+              {refs.map((r) => (
+                <g key={r.label}>
+                  <line
+                    x1={M.left}
+                    x2={M.left + plot.w}
+                    y1={yOf(r.value)}
+                    y2={yOf(r.value)}
+                    stroke="var(--text-secondary)"
+                    strokeOpacity={r.soft ? 0.55 : 1}
+                    strokeDasharray={r.soft ? "2 4" : "5 4"}
+                  />
+                  <text
+                    x={M.left + plot.w}
+                    y={yOf(r.value) - 4}
+                    textAnchor="end"
+                    fontSize="11"
+                    fill="var(--text-secondary)"
+                  >
+                    {r.label}
+                  </text>
+                </g>
+              ))}
+              <path
+                d={line}
+                fill="none"
+                stroke="var(--accent)"
+                strokeWidth="2"
               />
-              <circle
-                cx={xOf(shown.km)}
-                cy={yOf(shown.value)}
-                r="4"
-                fill="var(--accent)"
-                stroke="var(--background)"
-                strokeWidth="1.5"
-              />
+              {mark && (
+                <g>
+                  <circle
+                    cx={xOf(mark.km)}
+                    cy={yOf(mark.value)}
+                    r="5"
+                    fill={mark.breach ? "var(--negative)" : "var(--accent)"}
+                    stroke="var(--background)"
+                    strokeWidth="1.5"
+                  />
+                  <text
+                    x={Math.min(xOf(mark.km) + 8, M.left + plot.w)}
+                    y={yOf(mark.value) + 16}
+                    textAnchor={
+                      xOf(mark.km) + 8 > M.left + plot.w - 90 ? "end" : "start"
+                    }
+                    fontSize="11"
+                    fill="var(--foreground)"
+                  >
+                    {mark.label}
+                  </text>
+                </g>
+              )}
+              {shown && (
+                <g pointerEvents="none">
+                  <line
+                    x1={xOf(shown.km)}
+                    x2={xOf(shown.km)}
+                    y1={M.top}
+                    y2={M.top + plot.h}
+                    stroke="var(--text-secondary)"
+                    strokeDasharray="2 3"
+                  />
+                  <circle
+                    cx={xOf(shown.km)}
+                    cy={yOf(shown.value)}
+                    r="4"
+                    fill="var(--accent)"
+                    stroke="var(--background)"
+                    strokeWidth="1.5"
+                  />
+                </g>
+              )}
             </g>
-          )}
-        </g>
-        {onPick &&
-          reaches.map((r) => (
-            <rect
-              key={`${r.reachId}-${r.first}`}
-              x={xOf(r.from)}
-              y={M.top}
-              width={Math.max(xOf(r.to) - xOf(r.from), 6)}
-              height={plot.h}
-              fill="transparent"
-              stroke="none"
-              tabIndex={0}
-              role="button"
-              aria-label={
-                pickLabel?.(r.reachId, r.from, r.to) ?? String(r.reachId)
-              }
-              className="cursor-pointer outline-none focus-visible:stroke-(--accent) focus-visible:stroke-2"
-              onClick={() => onPick(r.reachId)}
-              onFocus={() => setActive(r.first)}
-              onBlur={() => setActive(null)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onPick(r.reachId);
-                }
-              }}
-            />
-          ))}
-      </svg>
+            {onPick &&
+              reaches.map((r) => (
+                <rect
+                  key={`${r.reachId}-${r.first}`}
+                  x={xOf(r.from)}
+                  y={M.top}
+                  width={Math.max(xOf(r.to) - xOf(r.from), 6)}
+                  height={plot.h}
+                  fill="transparent"
+                  stroke="none"
+                  tabIndex={0}
+                  role="button"
+                  aria-label={
+                    pickLabel?.(r.reachId, r.from, r.to) ?? String(r.reachId)
+                  }
+                  className="cursor-pointer outline-none focus-visible:stroke-(--accent) focus-visible:stroke-2"
+                  onClick={() => onPick(r.reachId)}
+                  onFocus={() => setActive(r.first)}
+                  onBlur={() => setActive(null)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onPick(r.reachId);
+                    }
+                  }}
+                />
+              ))}
+          </svg>
+        )}
+      </div>
       <p className="text-muted mt-1 flex min-h-5 flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         {shown ? (
           <span className="text-foreground tabular-nums">
             {f("km", shown.km)} · {formatValue(shown.value)}
           </span>
-        ) : onPick ? (
-          <span>{t("pickHint")}</span>
         ) : null}
         {band && bandLabel && (
           <span className="flex items-center gap-1.5">

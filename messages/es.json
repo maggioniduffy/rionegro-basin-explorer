@@ -485,9 +485,8 @@
     "metaTitle": "Análisis de vertidos",
     "title": "Análisis del vertido",
     "intro": "Qué hace un vertido al río aguas abajo: hasta dónde llega la pluma, cuánto baja el oxígeno disuelto y cuánta carga puede recibir el río.",
-    "back": "Volver al mapa",
-    "loading": "Corriendo la simulación\u2026",
-    "forecastStamp": "Pronóstico obtenido el {date} UTC \u00b7 GloFAS vía Open\u2011Meteo",
+    "loading": "Corriendo la simulación…",
+    "forecastStamp": "Pronóstico obtenido el {date} UTC · GloFAS vía Open‑Meteo",
     "profile": {
       "xAxis": "Distancia desde el vertido ({unit})",
       "mgL": "{n} mg/L",
@@ -510,7 +509,11 @@
       "coliFindingPeak": "Pico de {peak} a {km} del vertido; no hay umbral de coliformes definido.",
       "coliThreshold": "Umbral de coliformes",
       "coliAxis": "Coliformes (cada 100 mL)",
-      "coliOff": "Coliformes no simulados: cargá un valor de coliformes del efluente."
+      "coliOff": "Coliformes no simulados: cargá un valor de coliformes del efluente.",
+      "title": "Perfil a lo largo del río",
+      "tabDo": "Oxígeno disuelto",
+      "tabColi": "Coliformes",
+      "more": "Rango y método"
     },
     "facts": {
       "title": "Resultados principales",
@@ -525,30 +528,45 @@
       "sourceKd": "kd: {source}",
       "sourceColiformDecay": "Decaimiento de coliformes: {source}",
       "bandNote": "Los rangos corren el modelo sobre la grilla de 3 × 3 niveles de kd (y del decaimiento de coliformes), kd {kd} por día a 20 °C, y n de Manning {n} ({runs} corridas). n de Manning: {source}",
-      "bandOff": "No se pudieron calcular los rangos de coeficientes para estos datos."
+      "bandOff": "No se pudieron calcular los rangos de coeficientes para estos datos.",
+      "none": "ninguna posible",
+      "stretch": "Tramo por debajo del umbral",
+      "ofTotal": "de {total} simulados",
+      "limitedAt": "limitada a {km} aguas abajo",
+      "removalLabel": "Remoción requerida",
+      "treatedWithin": "tratado a {value}, dentro del límite",
+      "treatedAbove": "tratado a {value}, por encima del límite",
+      "above": "<em>{delta} por encima</em> del umbral de {threshold}, {where}",
+      "below": "<em>{delta} por debajo</em> del umbral de {threshold}, {where}",
+      "atOutfall": "en el vertido",
+      "atKm": "a {km} aguas abajo",
+      "rangeAndSources": "Rango y fuentes"
     },
     "scenarios": {
-      "title": "Comparación de escenarios",
+      "title": "Escenarios",
       "hint": "Cada escenario usa el mismo efluente y los mismos ajustes. Se resalta el escenario seleccionado.",
       "columns": {
-        "mean": "Media de largo plazo",
+        "mean": "Media",
         "today": "Hoy",
-        "forecast": "Pronóstico, día {day}"
+        "forecast": "Día {day}"
       },
-      "forecastStat": "mediana (p25 a p75)",
-      "spread": "{lo} a {hi}",
+      "spread": "{lo}–{hi}",
       "unavailable": "no disponible",
       "rows": {
-        "flow": "Caudal del río en el tramo del vertido",
-        "plume": "Longitud de la pluma (oxígeno disuelto)",
-        "minDo": "Oxígeno disuelto mínimo",
+        "flow": "Caudal del río",
+        "plume": "Bajo el umbral",
+        "minDo": "OD mínimo",
         "bod": "DBO₅ admisible",
         "removal": "Remoción requerida"
       },
       "values": {
         "none": "ninguna posible",
         "noLimit": "sin límite"
-      }
+      },
+      "sameEffluent": "mismo efluente",
+      "more": "Sobre los escenarios",
+      "forecastNote": "La columna de pronóstico muestra el caudal mediano, con el rango p25 a p75 debajo de cada valor.",
+      "noneWhy": "«Ninguna posible» significa que ninguna concentración del efluente mantiene el río por encima del umbral con ese caudal, porque el oxígeno del propio efluente es demasiado bajo o el río ya no cumple el umbral."
     },
     "flow": {
       "title": "Pronóstico del caudal del río",
@@ -560,7 +578,8 @@
       "legend": "Línea: mediana. Punto: hoy. Línea punteada: media climatológica.",
       "caption": "GloFAS v4 vía Open‑Meteo, caudal modelado en la celda de la estación; climatología = media del reanálisis GloFAS 1997–2022.",
       "loading": "Cargando el pronóstico…",
-      "unavailable": "El pronóstico no está disponible ahora, por eso no hay gráfico de caudal."
+      "unavailable": "El pronóstico no está disponible ahora, por eso no hay gráfico de caudal.",
+      "more": "Sobre el pronóstico de caudal"
     },
     "schedule": {
       "title": "Cuándo descargar",
@@ -573,13 +592,18 @@
       "p75": "Caudal p75",
       "current": "Tras la remoción: {value}",
       "chartDescription": "Concentraciones admisibles por día y percentil de caudal, comparadas con la concentración tratada. La tabla de resultados diarios incluye los días sin concentración admisible.",
-      "chartExceeds": "× La concentración tratada supera el límite",
+      "chartExceeds": "La concentración tratada supera el límite",
       "table": "Resultados diarios",
       "date": "Fecha del pronóstico",
-      "exceeds": "{value} · límite superado"
+      "exceeds": "{value} · límite superado",
+      "meta": "próximos {days} días · GloFAS",
+      "tabBod": "DBO₅ admisible",
+      "tabColiforms": "Coliformes admisibles",
+      "tabFlow": "Caudal del río",
+      "whisker": "Caudal p25 a p75"
     },
     "history": {
-      "title": "Simulaciones históricas",
+      "title": "Riesgo en la estación seca",
       "chartTitle": "Proporción estimada de días fuera de cada umbral",
       "chartDescription": "Proporción de días por mes del año. Abrí la tabla de resultados mensuales para ver los valores y las concentraciones admisibles de DBO₅.",
       "belowDO": "Días por debajo del umbral de OD",
@@ -589,13 +613,14 @@
       "admissibleP10": "Caudal p10",
       "admissibleP50": "Caudal p50",
       "admissibleP90": "Caudal p90",
-      "caption": "Reanálisis GloFAS v4, 1997–2022 (<provider>Open‑Meteo</provider>). La proporción estimada es la fracción de 19 percentiles mensuales de caudal con igual peso (p5–p95, cada uno representa cerca del 5% de los días) en los que no se cumple el umbral. Este modelo de evaluación preliminar no usa aprendizaje automático. Ajusta caudales naturales del río, que pueden diferir de los caudales reales afectados por la operación de las presas."
+      "caption": "Reanálisis GloFAS v4, 1997–2022 (<provider>Open‑Meteo</provider>). La proporción estimada es la fracción de 19 percentiles mensuales de caudal con igual peso (p5–p95, cada uno representa cerca del 5% de los días) en los que no se cumple el umbral. Este modelo de evaluación preliminar no usa aprendizaje automático. Ajusta caudales naturales del río, que pueden diferir de los caudales reales afectados por la operación de las presas.",
+      "meta": "Reanálisis GloFAS 1997–2022",
+      "lead": "Proporción de días en que el río baja de {threshold}, por mes",
+      "legendHalf": "La mitad de los días o más",
+      "more": "Cómo se calcula"
     },
     "reservoir": {
       "screening": "Esta evaluación preliminar en estado estacionario anual usa la carga de fósforo configurada. El escenario de caudal seleccionado no afecta el resultado. El modelo no se calibró con datos de monitoreo de {lake}.",
-      "predicted": "Fósforo total estimado en el embalse",
-      "range": "{min}–{max} µg/L",
-      "classes": "Estados tróficos según la OCDE · extremo inferior: {min} · extremo superior: {max}",
       "model": "Modelo de límites fijos y estados tróficos de la OCDE (1982)",
       "load": "Carga anual de fósforo total que entra al embalse",
       "tonnesPerYear": "t/año",
@@ -609,7 +634,20 @@
         "mesotrophic": "Mesotrófico",
         "eutrophic": "Eutrófico",
         "hypereutrophic": "Hipereutrófico"
-      }
+      },
+      "meta": "estado estacionario anual · OCDE 1982",
+      "tpLabel": "Fósforo total estimado",
+      "classLabel": "Estado trófico",
+      "scale": "Estados tróficos de la OCDE",
+      "rangeValue": "{min}–{max}",
+      "trophicShort": {
+        "ultraOligotrophic": "Ultraoligo.",
+        "oligotrophic": "Oligo.",
+        "mesotrophic": "Meso.",
+        "eutrophic": "Eu.",
+        "hypereutrophic": "Hiper."
+      },
+      "more": "Carga, aporte y método"
     },
     "settings": {
       "title": "Ajustes del modelo",
@@ -623,7 +661,11 @@
       "kdNote": "Esta elección también define la tasa de decaimiento de coliformes.",
       "manningN": "Rugosidad de Manning (n)",
       "widthCoef": "Coeficiente de ancho del cauce (a)",
-      "level": { "low": "Baja", "central": "Central", "high": "Alta" },
+      "level": {
+        "low": "Baja",
+        "central": "Central",
+        "high": "Alta"
+      },
       "kdValue": "kd {kd} 1/d a 20 °C, coliformes {kb} 1/d",
       "nValue": "n {n} (adimensional)",
       "widthValue": "W = {a}·Q^{m}",
@@ -638,7 +680,6 @@
       "title": "Supuestos, períodos y fuentes",
       "source": "Fuente: {source}",
       "notSet": "sin dato",
-      "entries": "Datos de entrada del modelo y sus fuentes",
       "model": {
         "title": "El modelo en palabras",
         "mixing": "Mezcla completa en el vertido y en cada confluencia: los caudales se suman y las concentraciones son el promedio ponderado por caudal (dilución).",
@@ -698,7 +739,51 @@
         "residence": "{low} a {high} años"
       },
       "coverage": "El mapa dibuja la pluma en 138 de los 223 tramos de la red del modelo, donde las líneas dibujadas coinciden con tramos del modelo; este perfil los cubre todos.",
-      "pending": "Pendiente: los límites normativos (coliformes en el Decreto 847/16; fósforo total y nitrógeno amoniacal en la Res. General APRHI 3/2025) y la ubicación exacta del vertido de Bajo Grande no están verificados, por eso el modelo supone el vertido en el extremo aguas arriba de su tramo."
+      "pending": "Pendiente: los límites normativos (coliformes en el Decreto 847/16; fósforo total y nitrógeno amoniacal en la Res. General APRHI 3/2025) y la ubicación exacta del vertido de Bajo Grande no están verificados, por eso el modelo supone el vertido en el extremo aguas arriba de su tramo.",
+      "summary": {
+        "rating": "curva de la UNC",
+        "coefficients": "kd {kd}/d · n {n} · central",
+        "thresholds": "OD {value}",
+        "background": "DBO {value}",
+        "outfall": "{flow} · DBO₅ {bod}",
+        "lake": "carga de P total {value}",
+        "model": "evaluación preliminar, sin calibrar",
+        "periods": "HydroRIVERS 1971–2000 · GloFAS 1997–2022",
+        "notes": "cobertura y verificaciones pendientes"
+      },
+      "notes": {
+        "title": "Notas"
+      }
+    },
+    "openMap": "Abrir en el mapa",
+    "subtitle": "{name} · {km} aguas abajo",
+    "finding": {
+      "at": {
+        "mean": "Con el caudal medio de largo plazo",
+        "today": "Con el caudal de hoy",
+        "forecast": "Con el caudal pronosticado del día {day}",
+        "level": "Con el nivel medido"
+      },
+      "above": "{when}, el río se mantiene por encima de {threshold} de oxígeno disuelto.",
+      "below": "{when}, el río queda por debajo de {threshold} de oxígeno disuelto a lo largo de <neg>{length}</neg>.",
+      "dry": "De {from} a {to} baja de ese valor en <neg>{range} de los días</neg>.",
+      "dryYear": "A lo largo del año baja de ese valor en <neg>{range} de los días</neg>."
+    },
+    "inputs": {
+      "title": "Datos de la simulación",
+      "riverFlow": "Caudal del río",
+      "today": "Hoy",
+      "forecast": "Pronóstico",
+      "day": "Día del pronóstico",
+      "do": "OD",
+      "removal": "Remoción",
+      "edit": "Editar efluente",
+      "summary": "{flow} · DBO₅ {bod} · OD {doValue}",
+      "settings": "Ajustes del modelo",
+      "about": "Sobre estos datos"
+    },
+    "more": {
+      "how": "Cómo se calcula"
     }
   },
   "effluent": {
@@ -709,25 +794,25 @@
     "entryHint": "O hacé clic en cualquier tramo de la cuenca del Suquía en el mapa y elegí \"Simular un vertido aquí\".",
     "outfall": "Punto de vertido",
     "customReach": "Tramo {id}",
-    "loading": "Ejecutando la simulación\u2026",
+    "loading": "Ejecutando la simulación…",
     "unavailable": "La simulación no está disponible: no se pudo cargar el pronóstico de caudal, o los datos de entrada no se pueden ejecutar.",
     "entersLake": "La pluma llega a {lake}; el modelo se detiene allí.",
     "mapCoverage": "El mapa dibuja la pluma solo donde las líneas dibujadas coinciden con tramos del modelo (138 de 223 tramos de la red del modelo); el perfil completo está en la página de análisis.",
     "inputs": "Efluente y caudal",
     "reset": "Restablecer",
     "notSet": "No simulado",
-    "limit": "Límite de la interfaz: {min}\u2013{max} {unit}",
+    "limit": "Límite de la interfaz: {min}–{max} {unit}",
     "defaultsOutfall": "Los valores por defecto son el escenario de límites del permiso del vertido configurado ({name}), no valores medidos.",
     "defaultsAssumption": "Los valores por defecto son el supuesto de límites del permiso del vertido configurado ({name}) aplicado a este tramo, no valores medidos.",
     "fields": {
       "flowM3s": "Caudal del efluente",
-      "bodMgL": "DBO\u2085",
+      "bodMgL": "DBO₅",
       "coliformsPer100mL": "Coliformes",
       "doMgL": "Oxígeno disuelto del efluente",
-      "removalPct": "Remoción de DBO\u2085 y coliformes por tratamiento"
+      "removalPct": "Remoción de DBO₅ y coliformes por tratamiento"
     },
     "units": {
-      "flowM3s": "m\u00b3/s",
+      "flowM3s": "m³/s",
       "bodMgL": "mg/L",
       "coliformsPer100mL": "por 100 mL",
       "doMgL": "mg/L"
@@ -762,11 +847,12 @@
       "posterior": "a posteriori",
       "prior": "a priori",
       "estimate": "Nivel {stage} m · curva {kind}",
-      "band": "Sensibilidad a la rugosidad: de {low} a {high}"
+      "band": "Sensibilidad a la rugosidad: de {low} a {high}",
+      "more": "Detalles"
     },
     "pollutants": {
       "do": "Oxígeno disuelto",
-      "bod": "DBO\u2085",
+      "bod": "DBO₅",
       "coliforms": "Coliformes"
     },
     "results": {
@@ -777,11 +863,11 @@
       "plumeKmLast": "{km}, hasta {last}",
       "minDo": "Oxígeno disuelto mínimo",
       "minDoValue": "{mgL} mg/L a {km}",
-      "admissibleBod": "DBO\u2085 admisible",
-      "bodValue": "{mgL} mg/L \u00b7 {kgD} kg/d",
+      "admissibleBod": "DBO₅ admisible",
+      "bodValue": "{mgL} mg/L · {kgD} kg/d",
       "admissibleColiforms": "Coliformes admisibles",
       "coliformsValue": "{n} por 100 mL",
-      "admissibleValue": "{value} \u00b7 requiere {removal} % de remoción",
+      "admissibleValue": "{value} · requiere {removal} % de remoción",
       "neverBinds": "El umbral nunca se alcanza",
       "violates": {
         "effluentDo": "Ninguno: el oxígeno del propio efluente es demasiado bajo",
@@ -792,11 +878,11 @@
       "forecast": "Pronóstico de GloFAS no disponible",
       "useMean": "Usar la media de largo plazo",
       "inputs": "Estos datos no se pueden simular",
-      "inputsField": "Estos datos no se pueden simular: revisa \u00ab{field}\u00bb",
+      "inputsField": "Estos datos no se pueden simular: revisa «{field}»",
       "outsideNet": "Este tramo está fuera de la red del modelo.",
       "config": "No se pudo preparar la simulación para este vertido."
     },
-    "fullAnalysis": "Análisis completo \u2192",
+    "fullAnalysis": "Análisis completo →",
     "caveat": "Modelo de evaluación preliminar pendiente de calibración. El caudal del río parte de la media natural de HydroRIVERS 1971–2000 (sin considerar represas). Los escenarios por fecha o nivel medido lo escalan con el caudal correspondiente en la estación.",
     "attribution": {
       "prefix": "Datos de pronóstico:",
@@ -804,8 +890,8 @@
     },
     "card": {
       "range": "De {from} a {to} desde el punto de vertido",
-      "minDo": "Ox\u00edgeno disuelto m\u00ednimo",
-      "bodEnd": "DBO\u2085 al final del tramo",
+      "minDo": "Oxígeno disuelto mínimo",
+      "bodEnd": "DBO₅ al final del tramo",
       "coliformsEnd": "Coliformes al final del tramo",
       "mgL": "{n} mg/L",
       "per100mL": "{n} cada 100 mL",

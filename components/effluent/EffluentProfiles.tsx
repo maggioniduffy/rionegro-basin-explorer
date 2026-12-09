@@ -2,22 +2,26 @@
 
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   ProfileChart,
   type ChartPoint,
 } from "@/components/effluent/charts/ProfileChart";
+import {
+  Card,
+  More,
+  Tabs,
+  useScenarioLabel,
+} from "@/components/effluent/analysis/ui";
 import { useRegion, useRegionPath } from "@/components/RegionProvider";
 import { useFormat } from "@/components/panel/parts";
 import { profileEnvelope, profileOf } from "@/lib/effluent/profile";
 import { getEffluentRegion } from "@/lib/effluent/registry";
-import { useEffluentRun } from "@/lib/effluent/use-run";
+import { useEffluentRun, useForecastDates } from "@/lib/effluent/use-run";
 import { useMapStore } from "@/lib/store";
 import { MAP_PATH, REACH_PARAM, effluentSearch } from "@/lib/url-state";
 
-const CARD = "bg-surface border-line-card rounded-[14px] border p-4";
-
-/** DO and coliforms along the river for the shared run, with the coefficient range as a band. */
+/** DO and coliforms along the river for the shared run (one card, two tabs), with the coefficient range as a band. */
 export function EffluentProfiles() {
   const t = useTranslations("effluents.profile");
   const locale = useLocale();
@@ -27,6 +31,9 @@ export function EffluentProfiles() {
   const f = useFormat();
   const effluent = useMapStore((s) => s.effluent);
   const run = useEffluentRun();
+  const dates = useForecastDates();
+  const scenarioLabel = useScenarioLabel(dates);
+  const [tab, setTab] = useState<"do" | "coliforms">("do");
 
   const profile = useMemo(
     () => (run.status === "ok" ? profileOf(run.result) : null),
@@ -123,69 +130,84 @@ export function EffluentProfiles() {
             km: f("km", coliPeak.km),
           });
 
+  const coliAvailable = simulated && coliPoints.length > 0;
+  const shownTab = tab;
+
   return (
-    <>
-      <section className={CARD} aria-labelledby="ef-do-title">
-        <h2 id="ef-do-title" className="text-lg font-medium">
-          {t("doTitle")}
-        </h2>
-        <p className="text-muted mb-3 text-sm">{doFinding}</p>
-        <ProfileChart
-          title={t("doTitle")}
-          desc={t("doDesc", {
-            min: mgL(minDo.mgL),
-            km: f("km", minDo.km),
-            total: f("km", summary.totalKm),
-          })}
-          points={doPoints}
-          band={envelope?.do}
-          bandLabel={t("band")}
-          refs={[
-            { value: doThreshold, label: t("doThreshold") },
-            { value: result.doSaturationMgL, label: t("doSaturation") },
-          ]}
-          mark={{ km: minDo.km, value: minDo.mgL, label: t("minDo") }}
-          yLabel={t("doAxis")}
-          formatValue={mgL}
-          formatTick={(v) => num(v, 2)}
-          onPick={pick}
-          pickLabel={pickLabel}
-        />
-      </section>
-      <section className={CARD} aria-labelledby="ef-coli-title">
-        <h2 id="ef-coli-title" className="text-lg font-medium">
-          {t("coliTitle")}
-        </h2>
-        {simulated && coliPoints.length > 0 ? (
-          <>
-            {coliFinding && (
-              <p className="text-muted mb-3 text-sm">{coliFinding}</p>
-            )}
-            <ProfileChart
-              title={t("coliTitle")}
-              desc={t("coliDesc", {
-                total: f("km", summary.totalKm),
-              })}
-              points={coliPoints}
-              band={envelope?.coliforms}
-              bandLabel={t("band")}
-              refs={
-                coliThreshold === null
-                  ? []
-                  : [{ value: coliThreshold, label: t("coliThreshold") }]
-              }
-              yLabel={t("coliAxis")}
-              yScale="log"
-              formatValue={per100}
-              formatTick={compact}
-              onPick={pick}
-              pickLabel={pickLabel}
-            />
-          </>
+    <Card title={t("title")} meta={scenarioLabel} className="h-full">
+      <Tabs
+        label={t("title")}
+        value={shownTab}
+        onChange={setTab}
+        tabs={[
+          { id: "do", label: t("tabDo") },
+          {
+            id: "coliforms",
+            label: t("tabColi"),
+          },
+        ]}
+      >
+        {shownTab === "do" ? (
+          <ProfileChart
+            title={t("doTitle")}
+            desc={t("doDesc", {
+              min: mgL(minDo.mgL),
+              km: f("km", minDo.km),
+              total: f("km", summary.totalKm),
+            })}
+            points={doPoints}
+            band={envelope?.do}
+            bandLabel={t("band")}
+            refs={[
+              { value: doThreshold, label: t("doThreshold") },
+              {
+                value: result.doSaturationMgL,
+                label: t("doSaturation"),
+                soft: true,
+              },
+            ]}
+            mark={{
+              km: minDo.km,
+              value: minDo.mgL,
+              label: t("minDo"),
+              breach: minDo.mgL < doThreshold,
+            }}
+            yLabel={t("doAxis")}
+            formatValue={mgL}
+            formatTick={(v) => num(v, 2)}
+            onPick={pick}
+            pickLabel={pickLabel}
+          />
+        ) : !coliAvailable ? (
+          <p className="text-muted text-[13.5px]">{t("coliOff")}</p>
         ) : (
-          <p className="text-muted text-sm">{t("coliOff")}</p>
+          <ProfileChart
+            title={t("coliTitle")}
+            desc={t("coliDesc", {
+              total: f("km", summary.totalKm),
+            })}
+            points={coliPoints}
+            band={envelope?.coliforms}
+            bandLabel={t("band")}
+            refs={
+              coliThreshold === null
+                ? []
+                : [{ value: coliThreshold, label: t("coliThreshold") }]
+            }
+            yLabel={t("coliAxis")}
+            yScale="log"
+            formatValue={per100}
+            formatTick={compact}
+            onPick={pick}
+            pickLabel={pickLabel}
+          />
         )}
-      </section>
-    </>
+      </Tabs>
+      <More label={t("more")} className="mt-auto pt-3">
+        <p>{doFinding}</p>
+        {coliFinding && <p>{coliFinding}</p>}
+        <p>{t("pickHint")}</p>
+      </More>
+    </Card>
   );
 }

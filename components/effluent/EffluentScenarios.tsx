@@ -2,6 +2,13 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
+import {
+  Card,
+  More,
+  NEGATIVE,
+  splitUnit,
+} from "@/components/effluent/analysis/ui";
+import { EffluentLevelCompare } from "@/components/effluent/EffluentLevelCompare";
 import { useRegion } from "@/components/RegionProvider";
 import { useFormat } from "@/components/panel/parts";
 import { reachFlow } from "@/lib/effluent/hydraulics";
@@ -77,53 +84,77 @@ export function EffluentScenarios() {
     };
   }, [region, effluent, forecast, forecastStatus, day]);
 
-  if (run.status !== "ok" || !cells) return null;
+  if (run.status !== "ok" || !cells) {
+    // A measured level that cannot run yet still shows the gauge-flow comparison.
+    return active === "level" ? (
+      <Card title={t("title")} className="h-full">
+        <EffluentLevelCompare />
+      </Card>
+    ) : null;
+  }
 
   const num = (n: number, digits = 3) =>
     new Intl.NumberFormat(locale, { maximumSignificantDigits: digits }).format(
       n,
     );
+  // Units are listed once, in a muted line under the table.
+  const flowUnit = splitUnit(f("m3s", 1))[1];
+  const kmUnit = splitUnit(f("km", 1))[1];
   const rows: {
     key: string;
     label: string;
+    unit: string;
     value: (r: Ok) => Value;
     fmt: (n: number) => string;
+    /** True when the value is a breach, shown in the negative colour. */
+    breach: (r: Ok, v: Value) => boolean;
   }[] = [
     {
       key: "flow",
       label: t("rows.flow"),
+      unit: flowUnit,
       value: (r) => r.result.path[0]?.qM3s ?? "none",
-      fmt: (n) => f("m3s", n),
-    },
-    {
-      key: "plume",
-      label: t("rows.plume"),
-      value: (r) => r.result.summary.plume.do.km,
-      fmt: (n) => (n === 0 ? te("results.plumeNone") : f("km", n)),
+      fmt: (n) => splitUnit(f("m3s", n))[0],
+      breach: () => false,
     },
     {
       key: "minDo",
       label: t("rows.minDo"),
+      unit: "mg/L",
       value: (r) => r.result.summary.minDo.mgL,
-      fmt: (n) => `${num(n)} mg/L`,
+      fmt: (n) => num(n),
+      breach: (r, v) =>
+        typeof v === "number" && v < r.inputs.thresholds.doMinMgL,
+    },
+    {
+      key: "plume",
+      label: t("rows.plume"),
+      unit: kmUnit,
+      value: (r) => r.result.summary.plume.do.km,
+      fmt: (n) => (n === 0 ? "0" : splitUnit(f("km", n))[0]),
+      breach: (_r, v) => typeof v === "number" && v > 0,
     },
     {
       key: "bod",
       label: t("rows.bod"),
+      unit: "mg/L",
       value: (r) =>
         r.admissible.bod.baseViolates
           ? "none"
           : (r.admissible.bod.admissible ?? "noLimit"),
-      fmt: (n) => `${num(n)} mg/L`,
+      fmt: (n) => num(n),
+      breach: (_r, v) => v === "none",
     },
     {
       key: "removal",
       label: t("rows.removal"),
+      unit: "%",
       value: (r) =>
         r.admissible.bod.baseViolates
           ? "none"
           : (r.admissible.bod.requiredRemovalPct ?? 0),
-      fmt: (n) => `${num(n, 2)} %`,
+      fmt: (n) => num(n, 2),
+      breach: (_r, v) => v === "none",
     },
   ];
 
@@ -139,6 +170,7 @@ export function EffluentScenarios() {
     if (c.status !== "ok")
       return <span className="text-muted">{t("unavailable")}</span>;
     const v = row.value(c);
+    const breach = row.breach(c, v);
     let spread = flowSpread;
     if (range && range[0] !== "pending" && range[1] !== "pending") {
       const of = (r: EffluentRun) => (r.status === "ok" ? row.value(r) : null);
@@ -156,15 +188,21 @@ export function EffluentScenarios() {
     }
     return (
       <>
-        <span>{text(v, row.fmt)}</span>
+        <span className={breach ? NEGATIVE : undefined}>
+          {text(v, row.fmt)}
+        </span>
         {spread && (
-          <span className="text-muted block text-xs font-normal">{spread}</span>
+          <span className="text-muted block text-xs font-normal whitespace-nowrap">
+            {spread}
+          </span>
         )}
       </>
     );
   };
 
   const dateLabel = forecast?.gauges[0]?.days[day]?.date;
+  // The measured-level column only appears when that scenario is selected.
+  const showLevel = Boolean(rating) && active === "level";
   const heads: { col: Column; title: string; sub?: string }[] = [
     { col: "mean", title: t("columns.mean") },
     { col: "today", title: t("columns.today") },
@@ -173,13 +211,14 @@ export function EffluentScenarios() {
       title: t("columns.forecast", { day: day + 1 }),
       sub: dateLabel
         ? new Intl.DateTimeFormat(locale, {
-            dateStyle: "medium",
+            month: "short",
+            day: "numeric",
             timeZone: "UTC",
           }).format(new Date(`${dateLabel}T00:00:00Z`))
         : undefined,
     },
   ];
-  if (rating) heads.push({ col: "level", title: te("level.label") });
+  if (showLevel) heads.push({ col: "level", title: te("level.label") });
   let levelSpread: string | undefined;
   if (rating && level?.level != null) {
     const { lowM3s, highM3s } = stageToDischarge(rating.curve, level.level);
@@ -191,26 +230,23 @@ export function EffluentScenarios() {
       high: f("m3s", totalFlow(highM3s)),
     });
   }
-  const tint = (col: Column) => (col === active ? "bg-surface-active/60" : "");
+  const tint = (col: Column) => (col === active ? "bg-accent/10" : "");
 
   return (
-    <section
-      className="bg-surface border-line-card rounded-[14px] border p-4"
-      aria-label={t("title")}
-    >
-      <h2 className="text-lg font-medium">{t("title")}</h2>
-      <p className="text-muted mt-1 text-xs">{t("hint")}</p>
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[34rem] border-collapse text-sm">
+    <Card title={t("title")} meta={t("sameEffluent")} className="h-full">
+      <div className="flex flex-1 flex-col">
+        <table className="h-full w-full border-collapse text-[13.5px]">
           <thead>
             <tr>
-              <th scope="col" className="w-[28%] p-2" />
+              <th scope="col" className="pb-2" />
               {heads.map((h) => (
                 <th
                   key={h.col}
                   scope="col"
                   aria-current={h.col === active ? "true" : undefined}
-                  className={`p-2 text-left align-bottom font-medium ${tint(h.col)}`}
+                  className={`px-2 pb-2 text-right align-bottom text-[12.5px] font-medium ${
+                    h.col === active ? "text-text rounded-t-md" : "text-muted"
+                  } ${tint(h.col)}`}
                 >
                   {h.title}
                   {h.sub && (
@@ -218,37 +254,38 @@ export function EffluentScenarios() {
                       {h.sub}
                     </span>
                   )}
-                  {h.col === "forecast" && (
-                    <span className="text-muted block text-xs font-normal">
-                      {t("forecastStat")}
-                    </span>
-                  )}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-line-faint divide-y">
+          <tbody>
             {rows.map((row) => (
-              <tr key={row.key}>
+              <tr key={row.key} className="border-line-faint border-t">
                 <th
                   scope="row"
-                  className="text-secondary p-2 text-left font-normal"
+                  className="text-muted py-2 pr-2 text-left align-middle font-normal whitespace-nowrap"
                 >
                   {row.label}
                 </th>
-                <td className={`p-2 font-mono tabular-nums ${tint("mean")}`}>
+                <td
+                  className={`px-2 py-2 text-right align-middle font-mono tabular-nums ${tint("mean")}`}
+                >
                   {cell(cells.mean, row)}
                 </td>
-                <td className={`p-2 font-mono tabular-nums ${tint("today")}`}>
+                <td
+                  className={`px-2 py-2 text-right align-middle font-mono tabular-nums ${tint("today")}`}
+                >
                   {cell(cells.today, row)}
                 </td>
                 <td
-                  className={`p-2 font-mono tabular-nums ${tint("forecast")}`}
+                  className={`px-2 py-2 text-right align-middle font-mono tabular-nums ${tint("forecast")}`}
                 >
                   {cell(cells.median, row, [cells.p25, cells.p75])}
                 </td>
-                {rating && (
-                  <td className={`p-2 font-mono tabular-nums ${tint("level")}`}>
+                {showLevel && (
+                  <td
+                    className={`px-2 py-2 text-right align-middle font-mono tabular-nums ${tint("level")}`}
+                  >
                     {active === "level" ? (
                       cell(
                         run,
@@ -266,6 +303,19 @@ export function EffluentScenarios() {
           </tbody>
         </table>
       </div>
-    </section>
+      <p className="text-tertiary mt-2.5 text-[12.5px]">
+        {rows.map((row) => row.unit).join(" · ")}
+      </p>
+      {active === "level" && (
+        <div className="border-line-faint mt-3 border-t pt-3">
+          <EffluentLevelCompare />
+        </div>
+      )}
+      <More label={t("more")} className="mt-auto pt-3">
+        <p>{t("hint")}</p>
+        <p>{t("forecastNote")}</p>
+        <p>{t("noneWhy")}</p>
+      </More>
+    </Card>
   );
 }

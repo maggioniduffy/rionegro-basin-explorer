@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { More } from "@/components/effluent/analysis/ui";
 import { FlowChart } from "@/components/effluent/charts/FlowChart";
 import { useRegion } from "@/components/RegionProvider";
 import { useFormat } from "@/components/panel/parts";
@@ -8,9 +9,7 @@ import { getEffluentRegion } from "@/lib/effluent/registry";
 import { useForecast, useForecastStatus } from "@/lib/effluent/use-run";
 import { useMapStore } from "@/lib/store";
 
-const CARD = "bg-surface border-line-card rounded-[14px] border p-4";
-
-/** The forecast at the gauge that drives the outfall reach: median, p25–p75, climatology mean, today. */
+/** The forecast at the gauge that drives the outfall reach: median, p25–p75, climatology mean, today. Content only; it sits in the "When to discharge" card. */
 export function EffluentFlowChart() {
   const t = useTranslations("effluents.flow");
   const locale = useLocale();
@@ -39,50 +38,48 @@ export function EffluentFlowChart() {
   const num = (n: number) =>
     new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 }).format(n);
 
-  return (
-    <section className={CARD} aria-label={t("title")}>
-      <h2 className="text-lg font-medium">{t("title")}</h2>
-      <p className="text-secondary mt-1 text-sm">
-        {t("gauge", { name: gauge.name })}
+  if (note || !forecast)
+    return (
+      <p className="text-muted" aria-busy={loading}>
+        {note}
       </p>
-      {note || !forecast ? (
-        <p className="text-muted mt-3" aria-busy={loading}>
-          {note}
-        </p>
-      ) : (
-        <div className="mt-3">
-          <FlowChart
-            title={t("title")}
-            desc={t("desc", {
-              gauge: gauge.name,
-              from: date(forecast.days[0]!.date),
-              to: date(forecast.days[forecast.days.length - 1]!.date),
-              mean: f("m3s", forecast.climatologyMeanM3s),
-            })}
-            today={
-              forecast.today
-                ? {
-                    label: date(forecast.today.date),
-                    value: forecast.today.m3s,
-                  }
-                : null
-            }
-            days={forecast.days.map((d) => ({ ...d, label: date(d.date) }))}
-            mean={{
-              value: forecast.climatologyMeanM3s,
-              label: t("mean", {
-                value: f("m3s", forecast.climatologyMeanM3s),
-              }),
-            }}
-            bandLabel={t("band")}
-            yLabel={t("yAxis")}
-            formatValue={(v) => f("m3s", v)}
-            formatTick={num}
-          />
-          <p className="text-muted mt-2 text-xs">{t("legend")}</p>
-          <p className="text-muted mt-1 text-xs">{t("caption")}</p>
-        </div>
-      )}
-    </section>
+    );
+
+  return (
+    <>
+      <FlowChart
+        title={t("title")}
+        desc={t("desc", {
+          gauge: gauge.name,
+          from: date(forecast.days[0]!.date),
+          to: date(forecast.days[forecast.days.length - 1]!.date),
+          mean: f("m3s", forecast.climatologyMeanM3s),
+        })}
+        today={
+          forecast.today
+            ? {
+                label: date(forecast.today.date),
+                value: forecast.today.m3s,
+              }
+            : null
+        }
+        days={forecast.days.map((d) => ({ ...d, label: date(d.date) }))}
+        mean={{
+          value: forecast.climatologyMeanM3s,
+          label: t("mean", {
+            value: f("m3s", forecast.climatologyMeanM3s),
+          }),
+        }}
+        bandLabel={t("band")}
+        yLabel={t("yAxis")}
+        formatValue={(v) => f("m3s", v)}
+        formatTick={num}
+      />
+      <More label={t("more")}>
+        <p>{t("gauge", { name: gauge.name })}</p>
+        <p>{t("legend")}</p>
+        <p>{t("caption")}</p>
+      </More>
+    </>
   );
 }

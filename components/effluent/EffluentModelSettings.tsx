@@ -10,7 +10,6 @@ import { LEVELS, type Level } from "@/lib/effluent/schema";
 import { useMapStore } from "@/lib/store";
 import type { EffluentOverrides } from "@/lib/url-state";
 
-const CARD = "bg-surface border-line-card rounded-[14px] border";
 const LEVEL_FIELDS = ["kd", "manningN", "widthCoef"] as const;
 
 const CLEAR: Partial<EffluentOverrides> = {
@@ -126,74 +125,68 @@ export function EffluentModelSettings() {
   ] as const;
 
   return (
-    <details className={`${CARD} group`}>
-      <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-4 text-sm font-medium">
-        {t("title")}
-      </summary>
-      <div className="flex flex-col gap-4 px-4 pb-4">
-        <div className="flex justify-end">
-          <button
-            type="button"
-            disabled={!hasOverride}
-            onClick={() => set(CLEAR)}
-            className="border-line min-h-10 rounded-md border px-3 text-sm disabled:opacity-50"
-          >
-            {t("reset")}
-          </button>
-        </div>
-        {numbers.map((f) => (
-          <div key={f.field} className="flex flex-col gap-1">
-            <NumberField
-              field={f.field}
-              label={`${f.label} (${t("assumption")})`}
-              unit={f.unit}
-              value={f.value}
-              placeholder={f.dflt === null ? tn("notSet") : undefined}
-              onCommit={(raw) => commit(f.field, raw, f.dflt)}
-            />
-            <p className="text-muted text-xs">
-              {t("source", { source: f.source })}
-            </p>
-          </div>
-        ))}
-        {groups.map((g) => {
-          const key = g.key;
-          return (
-            <fieldset key={key} className="flex min-w-0 flex-col gap-1">
-              <legend className="mb-1 text-sm">{g.label}</legend>
-              {g.note && <p className="text-muted text-xs">{g.note}</p>}
-              <div
-                role="group"
-                aria-label={g.label}
-                className="border-line flex overflow-hidden rounded-lg border"
-              >
-                {LEVELS.map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    aria-pressed={levels[key] === l}
-                    onClick={() => pick(key, l)}
-                    className={`not-first:border-line flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center px-1 py-1 text-xs not-first:border-l ${
-                      levels[key] === l
-                        ? "bg-surface-active text-text font-semibold"
-                        : "text-secondary hover:text-text hover:bg-(--panel-hover)"
-                    }`}
-                  >
-                    <span>{t(`level.${l}`)}</span>
-                    <span className="font-mono tabular-nums">
-                      {g.detail(l)}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <p className="text-muted text-xs">
-                {t("source", { source: g.source })}
-              </p>
-              {g.extra && <p className="text-muted text-xs">{g.extra}</p>}
-            </fieldset>
-          );
-        })}
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-[15px] font-semibold">{t("title")}</h3>
+        <button
+          type="button"
+          disabled={!hasOverride}
+          onClick={() => set(CLEAR)}
+          className="border-line min-h-10 rounded-md border px-3 text-sm disabled:opacity-50"
+        >
+          {t("reset")}
+        </button>
       </div>
-    </details>
+      {numbers.map((f) => (
+        <div key={f.field} className="flex flex-col gap-1">
+          <NumberField
+            field={f.field}
+            label={`${f.label} (${t("assumption")})`}
+            unit={f.unit}
+            value={f.value}
+            placeholder={f.dflt === null ? tn("notSet") : undefined}
+            onCommit={(raw) => commit(f.field, raw, f.dflt)}
+          />
+          <p className="text-muted text-xs">
+            {t("source", { source: f.source })}
+          </p>
+        </div>
+      ))}
+      {groups.map((g) => {
+        const key = g.key;
+        return (
+          <fieldset key={key} className="flex min-w-0 flex-col gap-1">
+            <legend className="mb-1 text-sm">{g.label}</legend>
+            {g.note && <p className="text-muted text-xs">{g.note}</p>}
+            <div
+              role="group"
+              aria-label={g.label}
+              className="border-line flex overflow-hidden rounded-lg border"
+            >
+              {LEVELS.map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  aria-pressed={levels[key] === l}
+                  onClick={() => pick(key, l)}
+                  className={`not-first:border-line flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center px-1 py-1 text-xs not-first:border-l ${
+                    levels[key] === l
+                      ? "bg-surface-active text-text font-semibold"
+                      : "text-secondary hover:text-text hover:bg-(--panel-hover)"
+                  }`}
+                >
+                  <span>{t(`level.${l}`)}</span>
+                  <span className="font-mono tabular-nums">{g.detail(l)}</span>
+                </button>
+              ))}
+            </div>
+            <p className="text-muted text-xs">
+              {t("source", { source: g.source })}
+            </p>
+            {g.extra && <p className="text-muted text-xs">{g.extra}</p>}
+          </fieldset>
+        );
+      })}
+    </div>
   );
 }

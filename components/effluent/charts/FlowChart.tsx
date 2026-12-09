@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
+import { useChartWidth } from "@/components/effluent/charts/use-width";
 import { niceTicks } from "@/components/effluent/charts/ProfileChart";
 
 export interface FlowDay {
@@ -24,8 +25,9 @@ interface Props {
   formatTick: (v: number) => string;
 }
 
-const HEIGHT = 240;
-const M = { left: 56, right: 10, top: 14, bottom: 34 };
+/** Chart height by width: shorter on phones, with the same 11px text. */
+const heightFor = (width: number) => (width < 480 ? 200 : 240);
+const M = { left: 44, right: 10, top: 24, bottom: 34 };
 const BAND_FILL = "color-mix(in srgb, var(--accent) 18%, transparent)";
 
 /** Runs of consecutive indices where `ok` holds, so a missing day breaks the line instead of bridging it. */
@@ -57,20 +59,11 @@ export function FlowChart({
   formatTick,
 }: Props) {
   const uid = useId();
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(600);
+  const [ref, measured] = useChartWidth<HTMLDivElement>();
+  const width = measured ?? 600;
   const [active, setActive] = useState<number | null>(null);
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => {
-      if (e) setWidth(Math.max(240, Math.floor(e.contentRect.width)));
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
+  const HEIGHT = heightFor(width);
   const plot = { w: width - M.left - M.right, h: HEIGHT - M.top - M.bottom };
   // Slot 0 is today, slot i the i-th forecast day.
   const slots = days.length + 1;
@@ -144,114 +137,124 @@ export function FlowChart({
 
   return (
     <div ref={ref} className="w-full min-w-0">
-      <svg
-        role="img"
-        aria-labelledby={`${uid}t ${uid}d`}
-        viewBox={`0 0 ${width} ${HEIGHT}`}
-        width="100%"
-        height={HEIGHT}
-        className="block overflow-visible"
-        onPointerMove={(e) => setActive(nearest(e.clientX, e.currentTarget))}
-        onPointerLeave={() => setActive(null)}
+      <div
+        className="relative w-full min-w-0 overflow-hidden"
+        style={{ height: HEIGHT }}
       >
-        <title id={`${uid}t`}>{title}</title>
-        <desc id={`${uid}d`}>{desc}</desc>
-        {ticks.map((v) => (
-          <g key={v}>
+        {measured !== null && (
+          <svg
+            role="img"
+            aria-labelledby={`${uid}t ${uid}d`}
+            viewBox={`0 0 ${width} ${HEIGHT}`}
+            width="100%"
+            height={HEIGHT}
+            className="absolute top-0 left-0 overflow-visible"
+            onPointerMove={(e) =>
+              setActive(nearest(e.clientX, e.currentTarget))
+            }
+            onPointerLeave={() => setActive(null)}
+          >
+            <title id={`${uid}t`}>{title}</title>
+            <desc id={`${uid}d`}>{desc}</desc>
+            {ticks.map((v) => (
+              <g key={v}>
+                <line
+                  x1={M.left}
+                  x2={M.left + plot.w}
+                  y1={yOf(v)}
+                  y2={yOf(v)}
+                  stroke="var(--border)"
+                />
+                <text
+                  x={M.left - 6}
+                  y={yOf(v)}
+                  dy="0.32em"
+                  textAnchor="end"
+                  fontSize="11"
+                  fill="var(--text-secondary)"
+                  className="tabular-nums"
+                >
+                  {formatTick(v)}
+                </text>
+              </g>
+            ))}
+            {Array.from({ length: slots }, (_, s) => s)
+              .filter((s) => s % step === 0 && labelOf(s) !== "")
+              .map((s) => (
+                <text
+                  key={s}
+                  x={xOf(s)}
+                  y={M.top + plot.h + 16}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fill="var(--text-secondary)"
+                  className="tabular-nums"
+                >
+                  {labelOf(s)}
+                </text>
+              ))}
+            <text
+              x={0}
+              y={10}
+              textAnchor="start"
+              fontSize="11"
+              fill="var(--text-secondary)"
+            >
+              {yLabel}
+            </text>
+            {bandPaths.map((d) => (
+              <path key={d} d={d} fill={BAND_FILL} stroke="none" />
+            ))}
             <line
               x1={M.left}
               x2={M.left + plot.w}
-              y1={yOf(v)}
-              y2={yOf(v)}
-              stroke="var(--border)"
+              y1={yOf(mean.value)}
+              y2={yOf(mean.value)}
+              stroke="var(--text-secondary)"
+              strokeDasharray="5 4"
             />
             <text
-              x={M.left - 6}
-              y={yOf(v)}
-              dy="0.32em"
+              x={M.left + plot.w}
+              y={yOf(mean.value) - 4}
               textAnchor="end"
               fontSize="11"
               fill="var(--text-secondary)"
-              className="tabular-nums"
             >
-              {formatTick(v)}
+              {mean.label}
             </text>
-          </g>
-        ))}
-        {Array.from({ length: slots }, (_, s) => s)
-          .filter((s) => s % step === 0 && labelOf(s) !== "")
-          .map((s) => (
-            <text
-              key={s}
-              x={xOf(s)}
-              y={M.top + plot.h + 16}
-              textAnchor="middle"
-              fontSize="11"
-              fill="var(--text-secondary)"
-              className="tabular-nums"
-            >
-              {labelOf(s)}
-            </text>
-          ))}
-        <text
-          transform={`translate(12 ${M.top + plot.h / 2}) rotate(-90)`}
-          textAnchor="middle"
-          fontSize="11"
-          fill="var(--text-secondary)"
-        >
-          {yLabel}
-        </text>
-        {bandPaths.map((d) => (
-          <path key={d} d={d} fill={BAND_FILL} stroke="none" />
-        ))}
-        <line
-          x1={M.left}
-          x2={M.left + plot.w}
-          y1={yOf(mean.value)}
-          y2={yOf(mean.value)}
-          stroke="var(--text-secondary)"
-          strokeDasharray="5 4"
-        />
-        <text
-          x={M.left + plot.w}
-          y={yOf(mean.value) - 4}
-          textAnchor="end"
-          fontSize="11"
-          fill="var(--text-secondary)"
-        >
-          {mean.label}
-        </text>
-        {medianPaths.map((d) => (
-          <path
-            key={d}
-            d={d}
-            fill="none"
-            stroke="var(--accent)"
-            strokeWidth="2"
-          />
-        ))}
-        {today?.value != null && (
-          <circle
-            cx={xOf(0)}
-            cy={yOf(today.value)}
-            r="5"
-            fill="var(--warning)"
-            stroke="var(--background)"
-            strokeWidth="1.5"
-          />
+            {medianPaths.map((d) => (
+              <path
+                key={d}
+                d={d}
+                fill="none"
+                stroke="var(--accent)"
+                strokeWidth="2"
+              />
+            ))}
+            {today?.value != null && (
+              <circle
+                cx={xOf(0)}
+                cy={yOf(today.value)}
+                r="5"
+                fill="var(--text)"
+                stroke="var(--background)"
+                strokeWidth="1.5"
+              />
+            )}
+            {active !== null && shown && (
+              <line
+                x1={xOf(active)}
+                x2={xOf(active)}
+                y1={M.top}
+                y2={M.top + plot.h}
+                stroke="var(--text-secondary)"
+                strokeDasharray="2 3"
+                pointerEvents="none"
+              />
+            )}
+          </svg>
         )}
-        {active !== null && shown && (
-          <line
-            x1={xOf(active)}
-            x2={xOf(active)}
-            y1={M.top}
-            y2={M.top + plot.h}
-            stroke="var(--text-secondary)"
-            strokeDasharray="2 3"
-            pointerEvents="none"
-          />
-        )}
-      </svg>
+      </div>
       <p className="text-muted mt-1 flex min-h-5 flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         {shown && <span className="text-foreground tabular-nums">{shown}</span>}
         <span className="flex items-center gap-1.5">

@@ -128,6 +128,12 @@ hackathon (12–13 Nov 2026).
   second region gets a net); particle visibility under the 80 % plume to judge in a browser; flow mode and effluent
   mode both mount on the map, but flow content exists only for `nqn`.
 
+- **Analysis page as a dashboard (owner, 2026-12-07/09, E1.D)**: results first (finding line, 4-figure strip, DO profile as the
+  largest block), inputs in one row, every caption and source behind a closed toggle. The panel and the page share the
+  input logic in `components/effluent/use-effluent-inputs.ts`; history runs are computed once (HistoryProvider). Charts
+  draw at their measured CSS width (`charts/use-width.ts`) so text stays 11–12 px on phones. `--negative` for breaches is
+  defined on the page (not in `globals.css`). Local `next dev` (Turbopack) fails on next/font here; `next dev --webpack` works.
+
 ## Map UI compact (2026-10-24, branch `map-ui-compact`)
 
 - **Flow controls live in the flow panel on desktop (owner).** The 480 px floating bar ran under both side panels

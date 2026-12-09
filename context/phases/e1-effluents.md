@@ -91,6 +91,10 @@ These two values are still unverified, so the config keeps them as null or label
 - [x] E1.W _(stretch)_ "When to discharge" on the analysis page: admissible load per forecast day (p25/median/p75), from the screening model, not ML
 - [x] E1.R _(optional)_ Gauge level → flow through the colleague's H‑Q curves (needs their parameters and permission; the report authors join the team, 2026-10-30): a "Measured level" scenario in the panel, GloFAS vs gauge on the analysis page
 - [x] E1.F _(final, spike first)_ Flow particles coloured by concentration, on a net derived from reach centrelines
+- [x] E1.D Analysis page as a dashboard (owner 2026-12-07, mockup approved): one finding line under the title, inputs in one
+      row, a results strip, the DO profile as the largest block beside the scenario table, then "When to discharge"
+      (flow as a tab), dry-season risk by month, San Roque, and one-line assumption rows; every caption, source and
+      method note behind a closed toggle. Branch `phase-e1g-dashboard`.
 - [ ] Gate (orchestration.md §6) and PR
 
 Order: E1.0 → E1.5 and E1.7 are the MVP (target 8 Nov), then E1.H / E1.W / E1.6 / E1.R, gate by 11 Nov. E1.F
@@ -144,6 +148,11 @@ screening model and no monitoring data, ML would only learn the model back.
       plume at close zoom (bends, tile seams), grey/red matching the plume, respawn after the 32 km gap below Bajo
       Grande, visible enough under the plume in light and dark themes, legend line only while particles show, reduced
       motion → static plume, fast input changes, a phone at ≥ 30 fps while panning; `/rionegro` flow mode unchanged.
+- [ ] Browser check E1.D on `/cordoba/effluents?ef=61477479` (branch `phase-e1g-dashboard`): dark and light, EN and ES,
+      1440 and 390 px; every toggle opens and closes from the keyboard; scenario switch (mean / today / forecast day /
+      measured level) updates the strip, the table and the finding; "Model settings" opens; the map panel inputs behave
+      as before (they now share `use-effluent-inputs.ts`). Checked headless 2026-12-09 (light, 1440 and a true 390 px
+      viewport: no horizontal scroll, chart text at 11–12 px).
 
 ## Follow-ups
 
