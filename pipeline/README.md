@@ -469,7 +469,7 @@ section; F3 (the particle engine) will read this network to follow braided arms 
   course files and lake polygon. Before bands are read, `report.json` records dimensions, pixel count and
   estimated peak MiB in `lastRun.lakeGrids`. Groups over `lakeMemoryBudgetMiB` fail before reading rasters.
 - **Inputs.** `public/flow/<id>/<sectionId>.json` and `index.json` (the IGN course; read only) and
-  `data/work/<id>/lakes/lakes.geojson` (HydroLAKES, required for configured groups). Group QA reports
+  `data/work/<id>/lakes/lakes.geojson` (HydroLAKES, required when the run selects a group). Group QA reports
   `water.lakeIoU` against the full selected lake and `water.waterTouchesGridBorder` for open water at the
   outer grid edge.
 - **Outputs**, all in `data/work/<id>/flow-water/`, nothing in `public/` or `data/out/`:
@@ -583,7 +583,8 @@ minPathRatio}` (150, 0.95, 0.1, 0.5; provisional).
   anything is written, separate from the 8 MB of the sections.
   Published lake nets keep `driftFrom` and add `groups` to the manifest, mapping each lake net to its
   ordered section IDs. Their gate checks the same ends-linked or reservoir coverage rule over the
-  concatenated course. Groups that fail the gate leave their member sections' existing behavior in place.
+  concatenated course. A published group replaces its members' individual nets. Groups that fail the
+  gate leave their member sections' existing behavior in place.
 - **`report.json`** (`data/work/<id>/flow-net-publish/`): `ok`, `checks`, counts (`candidates`, `published`,
   `publishedByEndsLinked`, `rejected`, `rejectedByReason`), `bytes`, `perSection` (raw and gzip bytes, `coverageBy`
   `endsLinked` | `reservoirs`, `wetCourseCoverage` for information, and the linked path's length, connector share,

@@ -158,7 +158,7 @@ export async function publishFlowNets() {
       )
     : new Map<string, string[]>();
 
-  const published: {
+  const accepted: {
     id: string;
     text: string;
     net: FlowNet;
@@ -168,7 +168,6 @@ export async function publishFlowNets() {
     wetCourseCoverage: number | null;
   }[] = [];
   const rejected: { id: string; reasons: string[] }[] = [];
-  let maxErrM = 0;
   for (const id of candidates) {
     const file = path.join(waterDir, "out", `${id}.net.json`);
     const reasons: string[] = [];
@@ -225,8 +224,7 @@ export async function publishFlowNets() {
       continue;
     }
     const pub = flowNetPubSchema.parse(encodeNet(net, isLake));
-    maxErrM = Math.max(maxErrM, maxDecodeErrorM(net, decodeNet(pub)));
-    published.push({
+    accepted.push({
       id,
       text: json(pub),
       net,
@@ -237,6 +235,14 @@ export async function publishFlowNets() {
     });
   }
 
+  const groups = Object.fromEntries(
+    accepted.flatMap(({ id }) => {
+      const members = lakeGroups.get(id);
+      return members ? [[id, members]] : [];
+    }),
+  );
+  const groupedMembers = new Set(Object.values(groups).flat());
+  const published = accepted.filter(({ id }) => !groupedMembers.has(id));
   const ids = published.map((p) => p.id);
   const reservoirSections = published
     .filter(
@@ -244,11 +250,9 @@ export async function publishFlowNets() {
         indexReason.get(p.id) === "reservoir" && p.net.reservoirs.length > 0,
     )
     .map((p) => p.id);
-  const groups = Object.fromEntries(
-    ids.flatMap((id) => {
-      const members = lakeGroups.get(id);
-      return members ? [[id, members]] : [];
-    }),
+  const maxErrM = published.reduce(
+    (max, { net, pub }) => Math.max(max, maxDecodeErrorM(net, decodeNet(pub))),
+    0,
   );
   const manifest =
     json({

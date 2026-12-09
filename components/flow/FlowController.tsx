@@ -66,12 +66,16 @@ export function FlowController({
     const { layer, controller } = createFlowLayer();
     map.addLayer(layer, FLOW_BEFORE_ID);
 
-    let current: { section: FlowSection; groupNet: FlowNetPub | null } | null =
-      null;
+    let current: {
+      section: FlowSection;
+      groupNet: FlowNetPub | null;
+      groupMembers: readonly string[];
+    } | null = null;
     const minZoom = () =>
       current?.groupNet ? RESERVOIR_FLOW_MIN_ZOOM : FLOW_MIN_ZOOM;
     // Latest request wins; a slow load of an earlier section is dropped.
     let token = 0;
+    let panToken = 0;
     let fitting = false;
     const tracks = new Map<string, Track>();
     const trackOf = (section: FlowSection) => {
@@ -129,7 +133,11 @@ export function FlowController({
       const previousMinZoom = minZoom();
       const groupNet = netId !== id ? net : null;
       const keepParticles = groupNet && groupNet === current?.groupNet;
-      current = { section, groupNet };
+      current = {
+        section,
+        groupNet,
+        groupMembers: groupNet ? (manifest.groups?.[groupNet.id] ?? []) : [],
+      };
       if (!keepParticles) controller.setSection(section, net, minZoom());
       if (useMapStore.getState().flowFitPending) fitCurrent();
       if (minZoom() !== previousMinZoom) onZoom();
@@ -143,33 +151,79 @@ export function FlowController({
     };
 
     const onMoveEnd = () => {
+      const pan = ++panToken;
       if (fitting) {
         fitting = false;
         return;
       }
       if (!current || map.getZoom() < minZoom()) return;
-      const { section } = current;
-      const c = map.getCenter();
-      const [mx, my] = lngLatToMercator(c.lng, c.lat);
+      const { section, groupMembers } = current;
+      const sectionRequest = token;
+      const { lng, lat } = map.getCenter();
+      const [mx, my] = lngLatToMercator(lng, lat);
       const distance = (section: FlowSection) => {
         const track = trackOf(section);
         return distanceToTrackM(track, mx - track.originX, my - track.originY);
       };
       const index = peekFlowIndex(region);
-      let best = section;
-      let bestD = distance(section);
-      for (const n of [section.prev, section.next]) {
-        const other = n ? peekSection(region, n) : undefined;
-        const entry = index && n ? findSection(index, n) : null;
-        if (!other || !entry?.section.flowable) continue;
-        const d = distance(other);
-        if (d < bestD) {
-          best = other;
-          bestD = d;
+      const flowableNeighbors = (from: FlowSection) =>
+        [from.prev, from.next].filter(
+          (id): id is string =>
+            !!id && !!index && !!findSection(index, id)?.section.flowable,
+        );
+      const step = (from: FlowSection, neighbors: string[]) => {
+        let best = from;
+        let bestD = distance(from);
+        for (const id of neighbors) {
+          const other = peekSection(region, id);
+          if (!other) continue;
+          const d = distance(other);
+          if (d < bestD) {
+            best = other;
+            bestD = d;
+          }
         }
+        return best;
+      };
+      const select = (best: FlowSection) => {
+        if (best !== section)
+          useMapStore.getState().enterFlow(best.id, { fit: false });
+      };
+      if (!groupMembers.length) {
+        select(step(section, flowableNeighbors(section)));
+        return;
       }
-      if (best !== section)
-        useMapStore.getState().enterFlow(best.id, { fit: false });
+      if (useMapStore.getState().flowSection !== section.id) return;
+
+      // Walk the group without changing the store until the closest step is known.
+      const walkGroup = async () => {
+        let best = section;
+        for (;;) {
+          const neighbors = flowableNeighbors(best);
+          const missing = neighbors.filter(
+            (id) => groupMembers.includes(id) && !peekSection(region, id),
+          );
+          if (missing.length) {
+            await Promise.all(missing.map((id) => loadSection(region, id)));
+            if (
+              pan !== panToken ||
+              sectionRequest !== token ||
+              fitting ||
+              map.getZoom() < minZoom()
+            )
+              return;
+            const centre = map.getCenter();
+            if (centre.lng !== lng || centre.lat !== lat) return;
+          }
+          const next = step(best, neighbors);
+          if (next === best || !groupMembers.includes(next.id)) {
+            select(next);
+            return;
+          }
+          best = next;
+        }
+      };
+      void walkGroup();
     };
     map.on("moveend", onMoveEnd);
 

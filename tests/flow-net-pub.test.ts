@@ -54,9 +54,9 @@ const branch = (
   s: [0, 100],
 });
 
-it.each([false, true])(
-  "publishes a manifest with lake candidate %s",
-  async (includeLake) => {
+it.each(["absent", "accepted", "rejected"] as const)(
+  "publishes a manifest when the lake candidate is %s",
+  async (lakeCandidate) => {
     paths.root = await mkdtemp(path.join(tmpdir(), "flow-net-pub-"));
     try {
       const put = async (file: string, data: unknown) => {
@@ -68,7 +68,8 @@ it.each([false, true])(
         JSON.parse(await readFile(path.join(paths.root, file), "utf8"));
       const members = ["limay-001", "limay-002"];
       const lakeId = "lake-9";
-      const ids = includeLake ? [lakeId, members[0]!] : [members[0]!];
+      const ids =
+        lakeCandidate === "absent" ? [members[0]!] : [lakeId, ...members];
       await put("regions/nqn/flow-water.config.json", {
         lakes: [{ id: lakeId, hylakId: 9, sections: "limay-001..limay-002" }],
       });
@@ -109,6 +110,10 @@ it.each([false, true])(
         await put(`data/work/nqn/flow-water/out/${id}.net.json`, {
           ...net,
           id,
+          qa: {
+            ...net.qa,
+            cycles: id === lakeId && lakeCandidate === "rejected" ? 1 : 0,
+          },
           source: {
             ...net.source,
             attribution:
@@ -120,20 +125,30 @@ it.each([false, true])(
           })),
         });
 
+      const memberFile = `public/flow/nqn/${members[0]}.net.json`;
+      await put(memberFile, { stale: true });
       await publishFlowNets();
+      const lakePublished = lakeCandidate === "accepted";
+      const memberIds = lakeCandidate === "absent" ? [members[0]] : members;
       expect(await get("public/flow/nqn/nets.json")).toEqual({
         region: "nqn",
-        ids,
-        reservoirSections: [members[0]],
-        ...(includeLake ? { groups: { [lakeId]: members } } : {}),
+        ids: lakePublished ? [lakeId] : memberIds,
+        reservoirSections: lakePublished ? [] : memberIds,
+        ...(lakePublished ? { groups: { [lakeId]: members } } : {}),
       });
-      if (includeLake) {
+      if (lakePublished) {
+        for (const member of members)
+          await expect(
+            get(`public/flow/nqn/${member}.net.json`),
+          ).rejects.toMatchObject({ code: "ENOENT" });
         const published = await get(`public/flow/nqn/${lakeId}.net.json`);
         expect(published.reservoirs[0].driftFrom).toBe("ports");
         const report = await get("data/work/nqn/flow-net-publish/report.json");
-        expect(report.perSection).toContainEqual(
+        expect(report.perSection).toEqual([
           expect.objectContaining({ id: lakeId, coverageBy: "reservoirs" }),
-        );
+        ]);
+      } else {
+        expect(await get(memberFile)).toMatchObject({ id: members[0] });
       }
     } finally {
       await rm(paths.root, { recursive: true, force: true });

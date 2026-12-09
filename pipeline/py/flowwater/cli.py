@@ -25,7 +25,9 @@ from collections.abc import Callable
 from shapely.ops import unary_union
 
 from flowwater.acquire import acquire, acquire_on_grid, lake_grid_report, prepare_lake
-from flowwater.config import RANGE, Config, LakeGroup, expand_range, load_config, load_index
+from flowwater.config import (
+    RANGE, Config, LakeDefinition, LakeGroup, expand_range, load_config, load_index, load_lake_polygons,
+)
 from flowwater.contract import _write, out_dir, write_section
 from flowwater.network import build_network
 from flowwater.paths import config_path, flow_dir, work_dir
@@ -43,7 +45,7 @@ def _die(msg: str) -> "None":
 
 
 def select_ids(ids: list[str], where: dict[str, tuple[str, int]], only: str | None,
-               rivers: str | None, lakes: dict[str, LakeGroup] | None = None) -> list[str]:
+               rivers: str | None, lakes: dict[str, LakeDefinition] | None = None) -> list[str]:
     """Use lake nets for implicit members and keep any explicitly requested section."""
     groups = lakes or {}
     by_member = {member: sid for sid, group in groups.items() for member in group.sections}
@@ -138,9 +140,8 @@ def rebuild_report(region: str, last_run: dict) -> bool:
 
 
 def process(cfg: Config, region: str, sid: str, reselect: bool,
-            report_lake_grid: Callable[[str, dict], None]) -> dict:
+            report_lake_grid: Callable[[str, dict], None], *, lake: LakeGroup | None = None) -> dict:
     """Run one section; returns its (deterministic) report. Raises on failure."""
-    lake = cfg.lakes.get(sid)
     if lake is None:
         st = acquire(cfg, region, sid, reselect)
         grid_report = {"crs": st.grid.crs, "height": st.grid.height, "width": st.grid.width}
@@ -194,9 +195,10 @@ def main(argv: list[str] | None = None) -> int:
                     help="only rebuild report.json from the out/*.report.json present (no processing, no downloads)")
     args = ap.parse_args(argv)
 
-    cfg = load_config(args.region, resolve_lakes=not args.report_only)
     all_ids, where = load_index(args.region)
+    cfg = load_config(args.region, where=where)
     ids = select_ids(all_ids, where, args.only, args.rivers, cfg.lakes)
+    lakes = {} if args.report_only else load_lake_polygons(args.region, cfg.lakes, ids)
 
     wd = work_dir(args.region)
     wd.mkdir(parents=True, exist_ok=True)
@@ -230,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         for sid in ids:
-            lake = cfg.lakes.get(sid)
+            lake = lakes.get(sid)
             if not (args.force or args.reselect) and up_to_date(args.region, sid, lake):
                 log.info("%s: up to date", sid)
                 skipped.append(sid)
@@ -239,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
             rp.unlink(missing_ok=True)  # an interrupted run must not leave a valid report beside new outputs
             t0 = time.monotonic()
             try:
-                rep = process(cfg, args.region, sid, args.reselect, report_lake_grid)
+                rep = process(cfg, args.region, sid, args.reselect, report_lake_grid, lake=lake)
             except Exception as e:  # keep going: the report lists the failed section
                 log.exception("section %s failed", sid)
                 rep = {"error": f"{type(e).__name__}: {e}"}
