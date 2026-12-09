@@ -4,6 +4,14 @@ Dated decisions made while working through [PLAN.md](PLAN.md), with the figures 
 behind them. When a choice revises an earlier one, the entry that changes it says so.
 The standing architecture decisions stay in PLAN.md; data licenses are in `pipeline/SOURCES.md`.
 
+## I1.7 whole reservoirs (2026-12-09)
+
+The owner confirmed these Limay groups (HydroLAKES ID and section range): Alicurá 10590,
+`limay-014..limay-023`; Piedra del Águila 986, `limay-024..limay-047`; Pichi Picún Leufú 10580,
+`limay-048..limay-054`; El Chocón 981, `limay-076..limay-094`; and Arroyito 10571,
+`limay-095..limay-100`. Use 20 m cells for Piedra del Águila and El Chocón and the default 10 m
+for the other three. Use a 500 m buffer around each HydroLAKES polygon in addition to the course buffer.
+
 ## Phase E1: effluent impact (2026-10-29)
 
 Plan approved by the owner on 2026-10-29 ([e1-effluents.md](phases/e1-effluents.md)), for the Hack to the Future

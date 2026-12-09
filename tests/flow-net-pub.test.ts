@@ -1,7 +1,26 @@
-import { describe, expect, it } from "vitest";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import { decodeNet, encodeNet, maxDecodeErrorM } from "@/lib/flow/net-pub";
 import { flowNetPubSchema } from "@/lib/flow/net-pub-schema";
 import type { FlowNet } from "@/lib/flow/net-schema";
+import { publishFlowNets } from "../pipeline/steps/flow-net-publish";
+
+const paths = vi.hoisted(() => ({ root: "" }));
+vi.mock("../pipeline/lib/paths", async () => {
+  const { join } = await import("node:path");
+  return {
+    get ROOT() {
+      return paths.root;
+    },
+    REGION_ID: "nqn",
+    regionFile: (name: string) => join(paths.root, "regions/nqn", name),
+    workPath: (...parts: string[]) =>
+      join(paths.root, "data/work/nqn", ...parts),
+    rel: (file: string) => file,
+  };
+});
 
 const node = (
   id: string,
@@ -34,6 +53,93 @@ const branch = (
   narrow: false,
   s: [0, 100],
 });
+
+it.each([false, true])(
+  "publishes a manifest with lake candidate %s",
+  async (includeLake) => {
+    paths.root = await mkdtemp(path.join(tmpdir(), "flow-net-pub-"));
+    try {
+      const put = async (file: string, data: unknown) => {
+        const target = path.join(paths.root, file);
+        await mkdir(path.dirname(target), { recursive: true });
+        await writeFile(target, JSON.stringify(data));
+      };
+      const get = async (file: string) =>
+        JSON.parse(await readFile(path.join(paths.root, file), "utf8"));
+      const members = ["limay-001", "limay-002"];
+      const lakeId = "lake-9";
+      const ids = includeLake ? [lakeId, members[0]!] : [members[0]!];
+      await put("regions/nqn/flow-water.config.json", {
+        lakes: [{ id: lakeId, hylakId: 9, sections: "limay-001..limay-002" }],
+      });
+      await put("regions/nqn/flow-net-publish.config.json", {
+        shareTol: 0.01,
+        minReservoirCoverage: 0.9,
+        maxTotalBytes: 10000,
+        endsLinked: {
+          endTolM: 150,
+          minInsideWater: 0.95,
+          maxConnectorShare: 0.1,
+          minPathRatio: 0.5,
+        },
+      });
+      await put("public/flow/nqn/index.json", {
+        region: "nqn",
+        rivers: [
+          {
+            slug: "limay",
+            name: "Limay",
+            sections: members.map((id, index) => ({
+              id,
+              index,
+              bbox: net.bbox,
+              mid: [-68.2, -38.99],
+              flowable: false,
+              reason: "reservoir",
+            })),
+          },
+        ],
+      });
+      await put("data/work/nqn/flow-water/report.json", {
+        sections: Object.fromEntries(
+          ids.map((id) => [id, { inputsHash: "hash" }]),
+        ),
+      });
+      for (const id of ids)
+        await put(`data/work/nqn/flow-water/out/${id}.net.json`, {
+          ...net,
+          id,
+          source: {
+            ...net.source,
+            attribution:
+              "Contains modified Copernicus Sentinel data, Copernicus WorldDEM-30",
+          },
+          reservoirs: net.reservoirs.map((reservoir) => ({
+            ...reservoir,
+            sRange: [0, net.courseLengthM],
+          })),
+        });
+
+      await publishFlowNets();
+      expect(await get("public/flow/nqn/nets.json")).toEqual({
+        region: "nqn",
+        ids,
+        reservoirSections: [members[0]],
+        ...(includeLake ? { groups: { [lakeId]: members } } : {}),
+      });
+      if (includeLake) {
+        const published = await get(`public/flow/nqn/${lakeId}.net.json`);
+        expect(published.reservoirs[0].driftFrom).toBe("ports");
+        const report = await get("data/work/nqn/flow-net-publish/report.json");
+        expect(report.perSection).toContainEqual(
+          expect.objectContaining({ id: lakeId, coverageBy: "reservoirs" }),
+        );
+      }
+    } finally {
+      await rm(paths.root, { recursive: true, force: true });
+    }
+  },
+);
 
 const net: FlowNet = {
   schema: "flow-net/1",

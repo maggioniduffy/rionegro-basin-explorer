@@ -14,4 +14,13 @@ describe("flow-water plan", () => {
       "neuquen-001",
     ]);
   });
+
+  it("selects lake IDs and replaces implicit members only", () => {
+    const groups = new Map([["lake-9", ["limay-001", "limay-002"]]]);
+    expect(selectIds(entries, "lake-9", undefined, groups)).toEqual(["lake-9"]);
+    expect(selectIds(entries, "limay-002", "limay", groups)).toEqual([
+      "lake-9",
+      "limay-002",
+    ]);
+  });
 });

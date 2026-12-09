@@ -3,6 +3,33 @@
   "crs": "EPSG:32719",
   "resolutionM": 10,
   "corridorM": 1500,
+  "lakeMarginM": 500,
+  "lakeMemoryBudgetMiB": 4096,
+  "lakes": [
+    {
+      "id": "lake-10590",
+      "hylakId": 10590,
+      "sections": "limay-014..limay-023"
+    },
+    {
+      "id": "lake-986",
+      "hylakId": 986,
+      "sections": "limay-024..limay-047",
+      "resolutionM": 20
+    },
+    {
+      "id": "lake-10580",
+      "hylakId": 10580,
+      "sections": "limay-048..limay-054"
+    },
+    {
+      "id": "lake-981",
+      "hylakId": 981,
+      "sections": "limay-076..limay-094",
+      "resolutionM": 20
+    },
+    { "id": "lake-10571", "hylakId": 10571, "sections": "limay-095..limay-100" }
+  ],
   "water": {
     "$comment": "Water mask of F2.2. Per look: water = SCL in sclValid (0 no data, 1 saturated, 3 cloud shadow, 8/9 cloud, 10 cirrus, 11 snow are dropped; 2 dark area and 7 unclassified are kept because dark deep water and turbid water land there) and MNDWI = (green-swir16)/(green+swir16) > mndwiMin and NDVI = (nir-red)/(nir+red) < ndviMax. A pixel is water when its water frequency over the valid looks is >= minFreq with at least minValidLooks valid looks. closingPx: side of the square binary closing (padded so the AOI border is not eroded). minIslandM2: enclosed non-water holes (islands, bars) smaller than this are filled; also the smallest ring kept in reservoir polygons. keepCorridorM: only 8-connected water components that touch the course buffered by this are kept. Provisional until the first report is read.",
     "sclValid": [2, 4, 5, 6, 7],

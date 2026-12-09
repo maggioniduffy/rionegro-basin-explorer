@@ -451,11 +451,10 @@ section; F3 (the particle engine) will read this network to follow braided arms 
   `uv run --project pipeline/py --frozen flowwater`). The first run downloads Python 3.13 and the locked
   dependencies. It needs network access to AWS (Earth Search STAC, the `sentinel-cogs` and `copernicus-dem-30m`
   buckets); after the first run the windowed reads are cached in `data/work/<id>/flow-water/cache/`.
-- **Command.** `--region` is required (no default region). Without `--only` and `--rivers` every section of
-  `public/flow/<id>/index.json` is processed. `--only` takes section ids and inclusive ranges within one river
-  (`limay-110,limay-076..limay-102`; a mixed-river or reversed range is an error), `--rivers limay,negro` takes
-  every section of those river slugs; the two combine as a union. `--reselect` redoes the STAC search and
-  rewrites the scene locks.
+- **Command.** `--region` is required. Full and `--rivers` runs process one net per reservoir group and
+  one per ungrouped section. Use `--only lake-981` for a group, or explicitly request individual sections
+  by ID or inclusive same-river range (`limay-110,limay-076..limay-102`). The selections combine as a union.
+  `--reselect` redoes the STAC search and rewrites the scene locks.
 - **Batches and resume.** A section is skipped ("up to date" in the log) when its `net.json`, `qa.geojson` and
   `out/<id>.report.json` exist and the report's `inputsHash` matches: sha256 of the canonical region config, the
   section's `scenes.lock.json`, `public/flow/<id>/<sectionId>.json` and `FLOWWATER_VERSION` (`flowwater/cli.py`,
@@ -464,9 +463,15 @@ section; F3 (the particle engine) will read this network to follow braided arms 
   `report.json`. The HydroLAKES file (`lakeIoU`) is part of the hash, and `water.tif` must exist.
 - **Config.** `regions/<id>/flow-water.config.json` (grid CRS and resolution, corridor, STAC window, water,
   reservoir and network thresholds, DEM URL); a region without it stops with a message.
+  `lakes` entries have `id` (`lake-<hylakId>`), `hylakId`, a same-river `sections` range, and optional
+  `resolutionM`. Each group uses its members' concatenated course. The grid covers its course buffer
+  and the HydroLAKES polygon buffered by `lakeMarginM` (500 m in `nqn`). The group hash includes the member
+  course files and lake polygon. Before bands are read, `report.json` records dimensions, pixel count and
+  estimated peak MiB in `lastRun.lakeGrids`. Groups over `lakeMemoryBudgetMiB` fail before reading rasters.
 - **Inputs.** `public/flow/<id>/<sectionId>.json` and `index.json` (the IGN course; read only) and
-  `data/work/<id>/lakes/lakes.geojson` (HydroLAKES, only for the `lakeIoU` check; run `lakes` first, else the
-  check is skipped with a warning).
+  `data/work/<id>/lakes/lakes.geojson` (HydroLAKES, required for configured groups). Group QA reports
+  `water.lakeIoU` against the full selected lake and `water.waterTouchesGridBorder` for open water at the
+  outer grid edge.
 - **Outputs**, all in `data/work/<id>/flow-water/`, nothing in `public/` or `data/out/`:
   `out/<sectionId>.report.json` (that section's part of the report, deterministic: no timings or dates),
   `out/<sectionId>.net.json` (schema `flow-net/1`: nodes, branches, reservoirs with ports and drift, `qa`;
@@ -576,6 +581,9 @@ minPathRatio}` (150, 0.95, 0.1, 0.5; provisional).
   index reason is `reservoir` and that have a reservoir, which the app makes flowable). Stale `*.net.json` are
   removed, nothing else. Same bytes on every run. Budget: `maxTotalBytes` (4 MB) for all of them, checked before
   anything is written, separate from the 8 MB of the sections.
+  Published lake nets keep `driftFrom` and add `groups` to the manifest, mapping each lake net to its
+  ordered section IDs. Their gate checks the same ends-linked or reservoir coverage rule over the
+  concatenated course. Groups that fail the gate leave their member sections' existing behavior in place.
 - **`report.json`** (`data/work/<id>/flow-net-publish/`): `ok`, `checks`, counts (`candidates`, `published`,
   `publishedByEndsLinked`, `rejected`, `rejectedByReason`), `bytes`, `perSection` (raw and gzip bytes, `coverageBy`
   `endsLinked` | `reservoirs`, `wetCourseCoverage` for information, and the linked path's length, connector share,

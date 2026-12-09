@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       only:
-        description: Comma-separated ids/ranges, as pipeline:flow-water --only
+        description: Comma-separated section ids/ranges or lake ids (e.g. lake-981)
         required: false
         type: string
       rivers:
@@ -16,7 +16,7 @@ on:
         required: false
         type: string
       chunk:
-        description: Sections per matrix job
+        description: Nets per matrix job
         required: true
         default: "10"
         type: string
