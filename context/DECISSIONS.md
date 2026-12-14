@@ -4,6 +4,42 @@ Dated decisions made while working through [PLAN.md](PLAN.md), with the figures 
 behind them. When a choice revises an earlier one, the entry that changes it says so.
 The standing architecture decisions stay in PLAN.md; data licenses are in `pipeline/SOURCES.md`.
 
+## I1.T narrow side arms (2026-12-14)
+
+WP-T4e (`f3.6.0`) keeps a narrow branch when it and the shortest alternate route enclose dry
+land at least `minBranchWidthM` wide. The width is the diameter at the widest dry point, measured
+on the existing water mask. At 10 m resolution the current 30 m cutoff rejects single-pixel
+separations. The four recovered arms enclose dry land 46.6–295.3 m wide and survive at
+20, 30, and 40 m. At 50 m the Limay 076 arm is lost, and at 55 m the older Limay 068 arm is lost too.
+The synthetic loop around a 10 m strip survives at 10 m and is dropped from 20 m up.
+
+The paired replays recovered 1.128 km in Limay 003, 0.450 km in the older Limay 068,
+0.146 km in the older Limay 076, and 1.066 km in the WP-T4b Limay 102. All 51 paired publish
+verdicts agree and all networks have zero cycles. The small Limay 003 arc has a free skeleton
+tip around 67 m from the nearest distinct skeleton segment, with dry pixels between them.
+It remains disconnected.
+
+## I1.T course tails and reservoir crossings (2026-12-14)
+
+WP-T4d (`f3.5.0`) moves dangling channel tips onto the closest point to a course end within the
+existing terminal tolerance. It preserves the branch between the course ends. The publish gate
+credits the union of crossed reservoir ranges towards its path-length minimum, with river and
+reservoir metres reported separately. Main-arm selection, connector share and tolerances are unchanged.
+
+| Run 49348185761 net | Publish before → after | River m after | Reservoir m credited |
+| ------------------- | ---------------------- | ------------: | -------------------: |
+| limay-000           | reject → reject        |             — |                    — |
+| limay-003           | reject → endsLinked    |       4,317.9 |                    0 |
+| limay-007           | reject → endsLinked    |       4,098.3 |                    0 |
+| limay-009           | reject → endsLinked    |       4,104.4 |                    0 |
+| lake-10571          | reject → endsLinked    |       5,080.1 |             19,015.1 |
+| lake-10580          | reject → endsLinked    |       9,869.6 |             15,468.5 |
+| lake-10590          | reject → endsLinked    |       6,867.2 |             33,501.1 |
+
+All 14 previously published older nets and all nine WP-T4b candidates still pass, with no net
+changes from tail trimming on those passes. The older saved limay-055 rejects while both matched
+raster replays pass, so the paired replay shows no verdict change from the trim.
+
 ## Self-hosted application fonts (2026-12-14)
 
 WP-FONTS serves Instrument Sans, JetBrains Mono and Instrument Serif from

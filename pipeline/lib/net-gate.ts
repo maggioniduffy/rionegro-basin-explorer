@@ -18,9 +18,11 @@ export interface LinkedPath {
   from: string;
   to: string;
   lengthM: number;
+  /** Course metres inside reservoirs crossed inlet to outlet by this path. */
+  crossedReservoirM: number;
   connectorShare: number;
   minHalfWidthM: number;
-  /** Reservoirs crossed inlet to outlet (zero length, not a connector). */
+  /** Number of inlet-to-outlet crossings. */
   viaReservoirs: number;
 }
 
@@ -40,6 +42,8 @@ export interface CourseEnds {
   end?: Point;
 }
 
+type LinkAttempt = EndsLinkedResult & { linkedWithReservoirCredit?: boolean };
+
 /** Nodes where flow enters: sources and reservoir outlets. */
 export function startNodes(net: FlowNet): FlowNet["nodes"] {
   const outletNodes = new Set(
@@ -53,13 +57,23 @@ interface State {
   lengthM: number;
   connectorM: number;
   minHalfWidthM: number;
-  viaReservoirs: number;
+  crossedReservoirs: number[];
 }
 
 /** A directed edge of the walk: a branch, or a reservoir pass-through (inlet to outlet). */
-interface Edge {
-  to: string;
-  branch: number | null;
+type Edge = { to: string } & ({ branch: number } | { reservoir: number });
+
+/** Length of the union of the intervals, m. */
+export function unionLength(ranges: [number, number][]): number {
+  const sorted = [...ranges].sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  let end = -Infinity;
+  for (const [a, b] of sorted) {
+    const start = Math.max(a, end);
+    if (b > start) total += b - start;
+    end = Math.max(end, b);
+  }
+  return total;
 }
 
 /** Whether `a` is a wider main arm than `b`: wider bottleneck, then fewer connector metres. */
@@ -166,16 +180,22 @@ export function endsLinked(
   course?: CourseEnds,
 ): EndsLinkedResult {
   const byNode = findLinked(net, opts);
-  return byNode.linked || (!course?.start && !course?.end)
-    ? byNode
-    : findLinked(net, opts, course);
+  // Choose the node or geometric walk using the river-only checks as before.
+  // Reservoir credit applies to the chosen path without changing that choice.
+  const { linkedWithReservoirCredit, ...chosen } =
+    byNode.linked || (!course?.start && !course?.end)
+      ? byNode
+      : findLinked(net, opts, course);
+  return linkedWithReservoirCredit
+    ? { ...chosen, linked: true, reason: null }
+    : chosen;
 }
 
 function findLinked(
   net: FlowNet,
   opts: EndsLinkedOpts,
   course?: CourseEnds,
-): EndsLinkedResult {
+): LinkAttempt {
   const fail = (reason: string, skipped = 0): EndsLinkedResult => ({
     linked: false,
     path: null,
@@ -190,17 +210,18 @@ function findLinked(
   });
   // Reservoirs are crossable: each inlet links to each outlet. Edges that would close a cycle are
   // dropped (nets have no cycles, so this is only a guard).
-  const virtual: [string, string][] = [];
-  for (const r of net.reservoirs)
+  const virtual: [string, string, number][] = [];
+  net.reservoirs.forEach((r, i) => {
     for (const inlet of r.inlets)
-      for (const o of r.outlets) virtual.push([inlet, o.node]);
+      for (const o of r.outlets) virtual.push([inlet, o.node, i]);
+  });
   let kept = virtual;
   let out = branchOut;
   const withVirtual = () => {
     const m = new Map([...branchOut].map(([k, v]) => [k, [...v]]));
-    for (const [a, b] of kept) {
+    for (const [a, b, reservoir] of kept) {
       const l = m.get(a) ?? [];
-      l.push({ to: b, branch: null });
+      l.push({ to: b, reservoir });
       m.set(a, l);
     }
     return m;
@@ -231,7 +252,7 @@ function findLinked(
     lengthM: 0,
     connectorM: 0,
     minHalfWidthM: Infinity,
-    viaReservoirs: 0,
+    crossedReservoirs: [],
   });
   for (const n of startNodes(net))
     if (n.s <= opts.endTolM) best.set(n.id, seed(n.id));
@@ -259,8 +280,12 @@ function findLinked(
   for (const id of topo.order) {
     const cur = best.get(id);
     for (const e of out.get(id) ?? []) {
-      if (e.branch === null) {
-        if (cur) relax(e.to, { ...cur, viaReservoirs: cur.viaReservoirs + 1 });
+      if ("reservoir" in e) {
+        if (cur)
+          relax(e.to, {
+            ...cur,
+            crossedReservoirs: [...cur.crossedReservoirs, e.reservoir],
+          });
         continue;
       }
       const branch = net.branches[e.branch]!;
@@ -292,10 +317,20 @@ function findLinked(
     return fail("no path from the course start to a sink at its end", skipped);
 
   const { state } = top;
+  const crossedReservoirM = Math.min(
+    net.courseLengthM,
+    unionLength(
+      state.crossedReservoirs.flatMap((i) => {
+        const range = net.reservoirs[i]!.sRange;
+        return range ? [range] : [];
+      }),
+    ),
+  );
   const path: LinkedPath = {
     from: state.from,
     to: top.to,
     lengthM: Math.round(state.lengthM * 10) / 10,
+    crossedReservoirM: Math.round(crossedReservoirM * 10) / 10,
     connectorShare:
       state.lengthM > 0
         ? Math.round((state.connectorM / state.lengthM) * 1000) / 1000
@@ -303,7 +338,7 @@ function findLinked(
     minHalfWidthM: Number.isFinite(state.minHalfWidthM)
       ? Math.round(state.minHalfWidthM * 10) / 10
       : 0,
-    viaReservoirs: state.viaReservoirs,
+    viaReservoirs: state.crossedReservoirs.length,
   };
   const notLinked = (reason: string): EndsLinkedResult => ({
     linked: false,
@@ -320,10 +355,19 @@ function findLinked(
     return notLinked(
       `connector share ${path.connectorShare} > ${opts.maxConnectorShare}`,
     );
-  if (state.lengthM < opts.minPathRatio * net.courseLengthM)
-    return notLinked(
-      `path ${path.lengthM} m < ${opts.minPathRatio} of the course (${net.courseLengthM} m)`,
-    );
+  const minimumM = opts.minPathRatio * net.courseLengthM;
+  if (state.lengthM < minimumM) {
+    const crossed =
+      crossedReservoirM > 0
+        ? ` + ${path.crossedReservoirM} m crossed reservoirs`
+        : "";
+    return {
+      ...notLinked(
+        `path ${path.lengthM} m${crossed} < ${opts.minPathRatio} of the course (${net.courseLengthM} m)`,
+      ),
+      linkedWithReservoirCredit: state.lengthM + crossedReservoirM >= minimumM,
+    };
+  }
   return {
     linked: true,
     path,
