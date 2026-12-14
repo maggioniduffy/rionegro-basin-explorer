@@ -33,7 +33,7 @@
     "pipeline:mask": "tsx pipeline/steps/mask.ts",
     "pipeline:tiles": "tsx pipeline/steps/tiles.ts",
     "predev": "tsx scripts/copy-maplibre-worker.ts",
-    "prebuild": "tsx scripts/copy-maplibre-worker.ts",
+    "prebuild": "tsx scripts/copy-maplibre-worker.ts && tsx scripts/content-build.ts",
     "inspect:file": "tsx pipeline/tools/inspect-file.ts",
     "pipeline:lakes": "tsx pipeline/steps/lakes.ts",
     "preview:map": "tsx scripts/preview-map.ts",
