@@ -4,6 +4,27 @@ Dated decisions made while working through [PLAN.md](PLAN.md), with the figures 
 behind them. When a choice revises an earlier one, the entry that changes it says so.
 The standing architecture decisions stay in PLAN.md; data licenses are in `pipeline/SOURCES.md`.
 
+## I1.T course tails and reservoir crossings (2026-12-14)
+
+WP-T4d (`f3.5.0`) moves dangling channel tips onto the closest point to a course end within the
+existing terminal tolerance. It preserves the branch between the course ends. The publish gate
+credits the union of crossed reservoir ranges towards its path-length minimum, with river and
+reservoir metres reported separately. Main-arm selection, connector share and tolerances are unchanged.
+
+| Run 49348185761 net | Publish before → after | River m after | Reservoir m credited |
+| ------------------- | ---------------------- | ------------: | -------------------: |
+| limay-000           | reject → reject        |             — |                    — |
+| limay-003           | reject → endsLinked    |       4,317.9 |                    0 |
+| limay-007           | reject → endsLinked    |       4,098.3 |                    0 |
+| limay-009           | reject → endsLinked    |       4,104.4 |                    0 |
+| lake-10571          | reject → endsLinked    |       5,080.1 |             19,015.1 |
+| lake-10580          | reject → endsLinked    |       9,869.6 |             15,468.5 |
+| lake-10590          | reject → endsLinked    |       6,867.2 |             33,501.1 |
+
+All 14 previously published older nets and all nine WP-T4b candidates still pass, with no net
+changes from tail trimming on those passes. The older saved limay-055 rejects while both matched
+raster replays pass, so the paired replay shows no verdict change from the trim.
+
 ## I1.T geometric course ends (2026-12-14)
 
 WP-T4c lets the publish gate enter or leave a directed branch at its closest point to a course

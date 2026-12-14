@@ -824,6 +824,55 @@ def _is_terminal(pos, shape, t: Affine, course_xy: np.ndarray, nc: NetworkConfig
     return bool(np.hypot(*(ends - xy).T).min() <= 2 * nc.cover_tol_m)
 
 
+def _trim_course_tails(G, course, t, res_m, terminal_tol_m, is_terminal) -> dict:
+    """Move dangling ends onto the course endpoints their branches pass."""
+    count, length = 0, 0.0
+    for _, _, edge in G.edges(data=True):
+        nodes = [G.nodes[edge[key]] for key in ("a", "b")]
+        free = [G.degree(edge[key]) == 1 and "res" not in node and not is_terminal(node["pos"])
+                for key, node in zip(("a", "b"), nodes)]
+        if not any(free):
+            continue
+        path = edge["path"]
+        xy = rc_to_xy(path, t)
+        line = LineString(xy)
+        points = [Point(course.coords[i]) for i in (0, -1)]
+        ends = [line.project(p) for p in points]
+        near = [line.distance(p) <= terminal_tol_m for p in points]
+        # With two matches, cut from the outside of their interval. With one, the free
+        # end must be beyond that course endpoint, so a stub inside the course stays intact.
+        cuts = [0.0, line.length]
+        if all(near):
+            if ends[0] == ends[1]:
+                continue
+            for i, s in enumerate(sorted(ends)):
+                if free[i]:
+                    cuts[i] = s
+        elif any(near):
+            endpoint = near.index(True)
+            for i in (0, 1):
+                s = course_chainage(course, xy[0 if i == 0 else -1])
+                if free[i] and (s < 0 if endpoint == 0 else s > course.length):
+                    cuts[i] = ends[endpoint]
+            if cuts[0] == cuts[1]:
+                continue
+        if cuts[0] >= cuts[1] or cuts == [0.0, line.length]:
+            continue
+        offsets = np.r_[0.0, np.cumsum(np.hypot(*np.diff(xy, axis=0).T))]
+        keep = path[(offsets > cuts[0]) & (offsets < cuts[1])]
+        cut_points = xy_to_rc(np.array([line.interpolate(s).coords[0] for s in cuts]), t)
+        for i, node in enumerate(nodes):
+            original = 0.0 if i == 0 else line.length
+            if cuts[i] != original:
+                node["pos"] = cut_points[i]
+                count += 1
+            else:
+                cut_points[i] = path[0 if i == 0 else -1]
+        edge["path"] = np.vstack([cut_points[0], keep, cut_points[1]])
+        length += path_len_m(path, res_m) - path_len_m(edge["path"], res_m)
+    return {"count": count, "km": round(length / 1000.0, 3)}
+
+
 def _term_hubs(stack: Stack, reservoirs, nc: NetworkConfig) -> dict[str, str]:
     """Hubs holding the course's first vertex (entry) and last vertex (exit), within coverTolM."""
     out = {}
@@ -947,11 +996,12 @@ def build_network(cfg: Config, stack: Stack, wr: WaterResult) -> Network:
 
     G = build_multigraph(skeletonise(wr.channel, wr.water))
     st = clean_graph(G, res, width_m, guards, nc)
+    assign_ports(G, wr.reservoirs, guards, t, nc)
+    is_border = lambda p: _is_terminal(p, shape, t, stack.course_xy, nc)
+    st["trimmedTails"] = _trim_course_tails(G, course, t, res, 2 * nc.cover_tol_m, is_border)
     for n, d in G.nodes(data=True):
         d["s"] = course.project(Point(rc_to_xy(d["pos"][None], t)[0]))
-    assign_ports(G, wr.reservoirs, guards, t, nc)
     hubs = _term_hubs(stack, wr.reservoirs, nc)
-    is_border = lambda p: _is_terminal(p, shape, t, stack.course_xy, nc)
     along = along_course(course, t, nc.cover_tol_m)
     connect_course_stubs(G, wr.reservoirs, course, t, nc, width_m, along, is_border)
     core = prune_core(G, res, is_border,
@@ -1091,6 +1141,7 @@ def _qa(net: Network, G, D, wr, stack, course, t, nc, res, st, parallel, channel
         "keptNarrow": st["keptNarrow"],
         "droppedComponents": st["droppedComponents"],
         "deadEndsDropped": {"count": st["deadEnds"], "km": round(st["deadEndsKm"], 3)},
+        "trimmedTails": st["trimmedTails"],
         "sliversDropped": {"count": st["slivers"], "km": round(st["sliversKm"], 3)},
         "entries": st["entries"],
         "exits": st["exits"],

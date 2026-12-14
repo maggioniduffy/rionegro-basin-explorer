@@ -498,13 +498,17 @@ section; F3 (the particle engine) will read this network to follow braided arms 
   `network` (`branches`, `channelKm`, `connectors` and `gapsLeft` along the course, `splits`, `joins`,
   `sources`, `sinks`, `ports`, `parallelArms` (independent loops of the channel graph), `orient` (branches by
   course / dem / tangent), `cycles`, `shareErrorMax`, what pruning dropped (`prunedSpurs`, `droppedNarrow`,
-  `keptNarrow`, `droppedComponents`, `deadEndsDropped`, `sliversDropped`), `entries` / `exits`,
+  `keptNarrow`, `droppedComponents`, `deadEndsDropped`, `sliversDropped`), `trimmedTails` (count and km),
+  `entries` / `exits`,
   `courseCoverage` (share of the IGN course within `coverTolM` of a branch or reservoir), `wetCourseCoverage` (the
   same over the course samples that lie in water), `courseInWater`,
   `insideWater` (share of channel vertices on water) and `f1InsideWater` (the same for the F1 course));
   `inputsHash`, `out` (`netBytes`, `qaBytes`). A contract invariant that fails (unknown reference, array lengths, shares not
   summing to 1) makes that section an `error` and the run exits 1.
-- **Network details (F3.1).** A course-following stub (a free end inside the grid whose branch has at least
+- **Network details (F3.1).** After graph cleaning, a branch running past a course end can be cut at its closest
+  point to that end within the existing terminal tolerance (`2 × coverTolM`). This moves the dangling end
+  onto a terminal and keeps the branch between the course ends. Grid-border ends and reservoir ports are
+  already anchored. A course-following stub (a free end inside the grid whose branch has at least
   `minComponentM` within `coverTolM` of the course) is bridged by a flagged `connector` along the course across
   a dry gap of at most `connectorMaxM` before dead ends are pruned. Each reservoir is two internal hubs,
   `res:<id>:in` and `res:<id>:out`, so a channel that leaves and re-enters one reservoir is not a cycle; its
@@ -575,10 +579,11 @@ F3.2 (`nqn` only for now): publishes the finished `flow-net/1` networks of `pipe
   to an inlet of a reservoir whose `sRange` ends within `endTolM` of the course end). The walk can also start
   or finish at the closest point on a directed branch within `endTolM` of the first or last course
   station. For a lake group, these stations come from the first and last member sections. Only
-  the length traversed in the direction of flow counts. Reservoirs are crossed from
-  each inlet to each outlet at zero length, not a connector (a pass-through edge that would close a cycle is
-  skipped). Among such paths the one with the widest bottleneck (min `halfWidthM`) is taken, and it needs
-  connector length share <= `maxConnectorShare`, length >= `minPathRatio` x `courseLengthM`, and `qa.insideWater`
+  the length traversed in the direction of flow counts. Reservoir pass-through edges link each inlet to
+  each outlet, skipping edges that would close a cycle. Among such paths the one with the widest bottleneck
+  (min `halfWidthM`) is taken. The length check adds river metres and the union of the crossed reservoirs'
+  non-null `sRange` intervals, capped at `courseLengthM`, and compares the sum to `minPathRatio` × `courseLengthM`.
+  The connector share still uses only river metres and must be <= `maxConnectorShare`. The path also needs `qa.insideWater`
   > = `minInsideWater` (null fails). Otherwise the section still passes if the reservoirs' `sRange` share of the
   > course is >= `minReservoirCoverage` (0.9). Config keys `endsLinked.{endTolM, minInsideWater, maxConnectorShare,
 minPathRatio}` (150, 0.95, 0.1, 0.5; provisional).
@@ -594,8 +599,9 @@ minPathRatio}` (150, 0.95, 0.1, 0.5; provisional).
   gate leave their member sections' existing behavior in place.
 - **`report.json`** (`data/work/<id>/flow-net-publish/`): `ok`, `checks`, counts (`candidates`, `published`,
   `publishedByEndsLinked`, `rejected`, `rejectedByReason`), `bytes`, `perSection` (raw and gzip bytes, `coverageBy`
-  `endsLinked` | `reservoirs`, `wetCourseCoverage` for information, and the linked path's length, connector share,
-  bottleneck and reservoirs crossed for the first), `maxDecodeErrorM` (must stay under
+  `endsLinked` | `reservoirs`, `wetCourseCoverage` for information, and the linked path's river length (`lengthM`),
+  crossed reservoir length (`crossedReservoirM`), connector share, bottleneck and crossing count for the first),
+  `maxDecodeErrorM` (must stay under
   1 m), `rejectedSections` with reasons.
 
 ### Content bucket and remote `flow-water`

@@ -167,6 +167,35 @@ def test_bypass_along_the_course_survives():
     assert st["slivers"] == 0 and G.number_of_edges() == 4
 
 
+def _tail_network(row):
+    t = Affine(10, 0, 0, 0, -10, 0)
+    shape = (80, 160)
+    water = np.zeros(shape, dtype=bool)
+    water[row - 2:row + 3, 10:150] = True
+    course = np.array([[405.0, -405.0], [1105.0, -405.0]])
+    stack = SimpleNamespace(grid=SimpleNamespace(transform=t), course_xy=course,
+                            dem=np.full(shape, np.nan))
+    wr = SimpleNamespace(water=water, channel=water, zone=np.zeros_like(water), reservoirs=[],
+                         edt_m=ndimage.distance_transform_edt(water) * 10)
+    return network.build_network(SimpleNamespace(network=NC, resolution_m=10), stack, wr)
+
+
+def test_branch_running_past_both_course_ends_keeps_its_middle():
+    net = _tail_network(40)
+    assert len(net.branches) == 1
+    branch = net.branches[0]
+    np.testing.assert_allclose(branch.xy[[0, -1]], [[405, -405], [1105, -405]])
+    assert branch.length_m == 700
+    assert [n.kind for n in net.nodes] == ["source", "sink"]
+    assert net.stats["deadEndsDropped"] == {"count": 0, "km": 0.0}
+
+
+def test_dead_end_far_from_both_course_ends_is_still_dropped():
+    net = _tail_network(65)
+    assert not net.branches and not net.nodes
+    assert net.stats["deadEndsDropped"]["count"] == 1
+
+
 def test_course_stub_across_a_dry_gap_is_kept_by_a_connector():
     T = Affine(10, 0, 0, 0, -10, 0)
     course = LineString([(0, -55), (2400, -55)])

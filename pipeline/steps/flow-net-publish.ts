@@ -43,6 +43,7 @@ import { regionFile, rel, REGION_ID, ROOT, workPath } from "../lib/paths";
 import { writeReport } from "../lib/report";
 import {
   endsLinked,
+  unionLength,
   startNodes,
   type CourseEnds,
   type LinkedPath,
@@ -66,19 +67,6 @@ const REQUIRED_ATTRIBUTION = [
   "Contains modified Copernicus Sentinel data",
   "Copernicus WorldDEM-30",
 ];
-
-/** Length of the union of the intervals, m. */
-function unionLength(ranges: [number, number][]): number {
-  const sorted = [...ranges].sort((a, b) => a[0] - b[0]);
-  let total = 0;
-  let end = -Infinity;
-  for (const [a, b] of sorted) {
-    const start = Math.max(a, end);
-    if (b > start) total += b - start;
-    end = Math.max(end, b);
-  }
-  return total;
-}
 
 /** Reasons the net fails the graph checks (empty = passes). */
 function graphReasons(net: FlowNet, shareTol: number): string[] {

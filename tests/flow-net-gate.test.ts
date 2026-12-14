@@ -118,7 +118,78 @@ function singleBranch(s: [number, number], geometryM: [number, number]) {
   return net;
 }
 
+function reservoir(
+  id: string,
+  sRange: [number, number] | null,
+  inlet: string,
+  outlet: string,
+): FlowNet["reservoirs"][number] {
+  return {
+    id,
+    rings: [],
+    areaKm2: 1,
+    inlets: [inlet],
+    outlets: [{ node: outlet, share: 1, flux: null }],
+    drift: [1, 0],
+    driftFrom: "course",
+    sRange,
+  };
+}
+
 describe("endsLinked", () => {
+  it("credits only the union of lake ranges crossed by the linked river path", () => {
+    const net = build(
+      [
+        ["a", 0, "source"],
+        ["i1", 1_000, "join"],
+        ["o1", 3_000, "source"],
+        ["i2", 3_500, "join"],
+        ["o2", 8_000, "source"],
+        ["i3", 8_500, "join"],
+        ["o3", 9_000, "source"],
+        ["b", 10_000, "sink"],
+      ],
+      [
+        { id: "u", from: "a", to: "i1", lenM: 1_000 },
+        { id: "m1", from: "o1", to: "i2", lenM: 500 },
+        { id: "m2", from: "o2", to: "i3", lenM: 500 },
+        { id: "d", from: "o3", to: "b", lenM: 1_000 },
+      ],
+    );
+    net.reservoirs = [
+      reservoir("r1", [1_000, 4_000], "i1", "o1"),
+      reservoir("r2", [3_500, 8_000], "i2", "o2"),
+      reservoir("r3", null, "i3", "o3"),
+    ];
+    const result = endsLinked(net, { ...opts, minPathRatio: 1 });
+    expect(result.linked).toBe(true);
+    expect(result.path).toMatchObject({
+      lengthM: 3_000,
+      crossedReservoirM: 7_000,
+      viaReservoirs: 3,
+      connectorShare: 0,
+    });
+  });
+
+  it("gives no length credit for a lake outside the chosen path", () => {
+    const net = singleBranch([0, 10_000], [0, 3_000]);
+    net.nodes.push(
+      { ...net.nodes[0]!, id: "in", kind: "port", s: 1_000 },
+      { ...net.nodes[0]!, id: "out", kind: "port", s: 8_000 },
+    );
+    net.reservoirs = [reservoir("off-path", [1_000, 8_000], "in", "out")];
+    const result = endsLinked(net, opts);
+    expect(result.linked).toBe(false);
+    expect(result.path).toMatchObject({ lengthM: 3_000, crossedReservoirM: 0 });
+  });
+
+  it("still rejects a too-short river path with no lake", () => {
+    const result = endsLinked(singleBranch([0, 10_000], [0, 3_000]), opts);
+    expect(result.linked).toBe(false);
+    expect(result.reason).toBe("path 3000 m < 0.5 of the course (10000 m)");
+    expect(result.path).toMatchObject({ lengthM: 3_000, crossedReservoirM: 0 });
+  });
+
   it("starts partway along a branch when the source projects past the start tolerance", () => {
     const net = singleBranch([616, 10_000], [-2_000, 10_000]);
     const result = endsLinked(net, opts, course);

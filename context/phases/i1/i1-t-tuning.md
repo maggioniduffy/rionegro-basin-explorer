@@ -110,3 +110,8 @@
     html". **Passed.**
   - Run 48445799143 (2026-12-10, detector f3.2.0, before these fixes): of the five lakes only `lake-981` was
     published. PR #25 is not to be merged; the lakes and the rejected sections need a new run.
+  - WP-T4d (`f3.5.0`, DECISSIONS): cached-mask replays now publish Limay 003, 007 and 009.
+    The corrected publish gate accepts the saved lake-10571, lake-10580 and lake-10590 nets
+    by counting the course length of crossed reservoirs. Limay 000 still rejects. Its remaining
+    short branch ends before the course exit, and its course misses the detected reservoir polygon.
+    The local probe HTMLs under `data/work/nqn/wp-t4d/` are ready for owner review.
