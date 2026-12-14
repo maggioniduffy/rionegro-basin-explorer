@@ -67,7 +67,7 @@ Decisions: [DECISSIONS.md](DECISSIONS.md#multi-region-2026-10-10).
 
 ## Open decisions
 
-- PMTiles hosting: Cloudflare R2 through same-origin rewrites (B1); uncached since #13 (rewrite caching broke Range); Vercel cache in I1.6
+- PMTiles hosting: Cloudflare R2 through same-origin rewrites (B1); rewrites uncached since #13 (caching broke Range); the build ships the published files as static assets on the Vercel CDN (I1.6)
 - Official basin area figure for validation
 - Exact sub-basin list per level: every AIC subcuenca is now a node, nested hydrologically rather than flat (see DECISSIONS.md Phase 6)
 

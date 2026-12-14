@@ -2,7 +2,7 @@
 
 # I1.6 — Vercel CDN cache for tiles and flow
 
-- [ ] **I1.6 Vercel CDN cache for tiles and flow (was B1.5)** _(reviewer: cost)_.
+- [x] **I1.6 Vercel CDN cache for tiles and flow (was B1.5)** _(reviewer: cost)_.
       With `CONTENT_ORIGIN` set, `npm run build` stages the published versions from
       `content/versions.json` in `public/`. It reuses hash-verified sets from
       `.next/cache/published-content`, and Next serves the static files before the
@@ -14,3 +14,7 @@
   `.pmtiles` twice. Confirm the `content-range` values and bytes, and record
   whether the second pass shows `x-vercel-cache: HIT`. Check that the map and
   flow load without console errors and that a missing asset reaches the rewrite.
+
+  **Preview gate (owner browser, 2026-12-14): passed.** On `mask.pmtiles` (cba),
+  three byte ranges requested twice returned the right bytes, and the repeats were
+  `x-vercel-cache: HIT`. The whole file and `limay-001.json` matched their hashes.

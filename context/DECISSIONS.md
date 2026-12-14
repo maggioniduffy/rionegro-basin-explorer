@@ -31,6 +31,7 @@ Existing and older URLs still reach the origin when there is no matching static
 file. The same header rule matches both paths, so it keeps the one-year immutable
 browser policy and `Vercel-CDN-Cache-Control: no-store`. The Preview gate checks
 whether Vercel serves the packaged static ranges from the CDN under that rule.
+It does: the owner confirmed correct ranges and `HIT` on repeats (2026-12-14).
 
 ## I1.T course tails and reservoir crossings (2026-12-14)
 
