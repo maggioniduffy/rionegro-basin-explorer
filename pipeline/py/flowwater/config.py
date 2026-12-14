@@ -33,6 +33,8 @@ class WaterConfig:
     closing_px: int
     min_island_m2: float
     keep_corridor_m: float
+    dark_nir_max: float = 0
+    dark_swir_max: float = 0
 
 
 @dataclass(frozen=True)
@@ -240,6 +242,8 @@ def parse_config(raw: dict, path) -> Config:
                 closing_px=int(w["closingPx"]),
                 min_island_m2=float(w["minIslandM2"]),
                 keep_corridor_m=float(w["keepCorridorM"]),
+                dark_nir_max=float(w.get("darkNirMax", 0)),
+                dark_swir_max=float(w.get("darkSwirMax", 0)),
             ),
             reservoir=ReservoirConfig(
                 min_half_width_m=float(rv["minHalfWidthM"]),
@@ -284,6 +288,8 @@ def parse_config(raw: dict, path) -> Config:
         _fail(f"{path}: water.sclValid must list SCL classes 0..11")
     if not (-1 <= w.mndwi_min <= 1 and -1 <= w.ndvi_max <= 1 and 0 < w.min_freq <= 1):
         _fail(f"{path}: water.mndwiMin/ndviMax must be in [-1, 1] and minFreq in (0, 1]")
+    if not (0 <= w.dark_nir_max <= 1 and 0 <= w.dark_swir_max <= 1):
+        _fail(f"{path}: water.darkNirMax/darkSwirMax must be reflectances in [0, 1]")
     if not 1 <= w.min_valid_looks <= cfg.stac.looks:
         _fail(f"{path}: water.minValidLooks must be between 1 and stac.looks")
     if w.closing_px < 1 or w.min_island_m2 < 0 or w.keep_corridor_m <= 0:

@@ -171,6 +171,17 @@ jobs:
             echo
             echo "flow-net-publish:"
             jq -r '"- ok: \(.ok), candidates: \(.candidates), published: \(.published), rejected: \(.rejected), bytes: \(.bytes)"' "data/work/$REGION/flow-net-publish/report.json"
+            jq -r --arg planned "$PLANNED" --slurpfile water "data/work/$REGION/flow-water/report.json" '
+              ($planned | split(",")) as $ids
+              | (.rejectedSections[]
+                 | .id as $id
+                 | select($ids | index($id))
+                 | "- Rejected `\($id)` — \(.reasons | join(", "))"),
+                (.perSection[]
+                 | select(.id | test("^lake-[0-9]+$"))
+                 | .id as $id
+                 | "- Published `\($id)` — coverageBy \(.coverageBy), lakeIoU \($water[0].sections[$id].water.lakeIoU // "unavailable")")
+            ' "data/work/$REGION/flow-net-publish/report.json"
             echo "flow-water:"
             jq -r '"- ok: \(.ok), sections: \(.totals.sections), failed: \(.totals.failed), warnings: \(.totals.warnings)"' "data/work/$REGION/flow-water/report.json"
             echo "content-publish:"

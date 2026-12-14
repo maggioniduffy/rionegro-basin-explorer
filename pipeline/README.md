@@ -463,6 +463,10 @@ section; F3 (the particle engine) will read this network to follow braided arms 
   `report.json`. The HydroLAKES file (`lakeIoU`) is part of the hash, and `water.tif` must exist.
 - **Config.** `regions/<id>/flow-water.config.json` (grid CRS and resolution, corridor, STAC window, water,
   reservoir and network thresholds, DEM URL); a region without it stops with a message.
+  A valid look counts as wet when it passes both MNDWI and NDVI limits, or when its NIR and SWIR16
+  reflectance are both below `water.darkNirMax` and `water.darkSwirMax`, respectively. The dark-water
+  limits accept values in [0, 1]. Set either to 0 to disable that branch. Both keys work with the probe's
+  `--set` and `--search`.
   `lakes` entries have `id` (`lake-<hylakId>`), `hylakId`, a same-river `sections` range, and optional
   `resolutionM`. Each group uses its members' concatenated course. The grid covers its course buffer
   and the HydroLAKES polygon buffered by `lakeMarginM` (500 m in `nqn`). The group hash includes the member

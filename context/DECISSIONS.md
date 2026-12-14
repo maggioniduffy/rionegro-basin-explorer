@@ -4,6 +4,48 @@ Dated decisions made while working through [PLAN.md](PLAN.md), with the figures 
 behind them. When a choice revises an earlier one, the entry that changes it says so.
 The standing architecture decisions stay in PLAN.md; data licenses are in `pipeline/SOURCES.md`.
 
+## I1.T dark water and network continuity (2026-12-14)
+
+WP-T4a (`3bbd5cc`) protects free ends at a grid border or near a course end. It extends the
+course chainage past both ends and reverses the least reliable edge when directed branches still
+form a cycle. Limay 056 and 068 passed the publish gate after the network fix.
+
+WP-T4b (`f3.4.0`) adds a dark-water branch to the existing MNDWI and NDVI rule. A valid look
+counts as wet when both NIR reflectance is below 0.04 and SWIR16 reflectance is below 0.06.
+Across the nine cached sections, section medians for existing water were 0.0069–0.0144 (NIR)
+and 0.0128–0.0201 (SWIR16), versus 0.1848–0.2640 and 0.1838–0.2403 for outside-corridor
+non-water. Those are mask-based samples. The selected pair was the lowest-area tested pair
+that recovered 006 and kept all seven existing publish passes. An NDVI limit or excluding
+SCL class 2 from the dark branch lost the 006 pass in the sweep.
+
+Of the 1.904 km² added to the final mask, 0.627 km² lies within the 150 m course corridor
+and 1.276 km² outside. Before closing and component filtering, 0.618 km² of new pixels
+lay inside the corridor, 1.196 km² outside touched a component containing prior water or
+the corridor, and 0.066 km² was isolated from both. Measuring a false-positive rate would
+require labeled shadow and dark land.
+
+Comparison against `3bbd5cc`. The two added-area figures are inside and outside the course
+corridor. Publish verdicts come from the unchanged local gate.
+
+| Limay     | Water km²     | Added km² in/out | Branches | Sources/sinks | Cycles | Wet-course coverage | Gate                    |
+| --------- | ------------- | ---------------- | -------- | ------------- | ------ | ------------------- | ----------------------- |
+| limay-005 | 0.038 → 0.380 | 0.1446/0.1973    | 0 → 1    | 0/0 → 1/1     | 0 → 0  | 0.0000 → 1.0000     | reject → reject         |
+| limay-006 | 0.078 → 0.419 | 0.1212/0.2199    | 0 → 3    | 0/0 → 1/1     | 0 → 0  | 0.0000 → 1.0000     | reject → endsLinked     |
+| limay-056 | 1.168 → 1.472 | 0.1130/0.1908    | 10 → 9   | 2/2 → 1/2     | 0 → 0  | 0.8156 → 0.8571     | endsLinked → endsLinked |
+| limay-068 | 1.683 → 1.988 | 0.0692/0.2360    | 26 → 37  | 2/4 → 2/5     | 0 → 0  | 0.9618 → 0.8988     | endsLinked → endsLinked |
+| limay-102 | 1.419 → 1.551 | 0.0455/0.0862    | 15 → 15  | 2/1 → 2/1     | 0 → 0  | 0.4369 → 0.3488     | endsLinked → endsLinked |
+| limay-107 | 1.225 → 1.348 | 0.0332/0.0900    | 13 → 15  | 1/1 → 2/1     | 0 → 0  | 0.9785 → 0.9479     | endsLinked → endsLinked |
+| limay-109 | 1.336 → 1.437 | 0.0280/0.0736    | 14 → 16  | 2/3 → 3/3     | 0 → 0  | 0.8028 → 0.7600     | endsLinked → endsLinked |
+| limay-110 | 1.329 → 1.477 | 0.0392/0.1084    | 18 → 18  | 1/2 → 1/2     | 0 → 0  | 1.0000 → 1.0000     | endsLinked → endsLinked |
+| limay-111 | 1.356 → 1.463 | 0.0334/0.0740    | 18 → 18  | 2/1 → 2/1     | 0 → 0  | 0.9516 → 0.9521     | endsLinked → endsLinked |
+
+Limay 005 now has one branch but its source is at chainage 616.1 m, beyond the 150 m
+publish start tolerance. The gate reports “no start within the course start tolerance”.
+Higher dark-water thresholds in the sweep produced the same source location. Limay 006
+now links its ends with a 2.5% connector share. Limay 068 retains an end-to-end path with
+zero connectors and a 25 m minimum half-width, compared with 23.3 m before. Its wet-course
+coverage falls from 0.9618 to 0.8988 as the mask expands.
+
 ## I1.7 whole reservoirs (2026-12-09)
 
 The owner confirmed these Limay groups (HydroLAKES ID and section range): Alicurá 10590,

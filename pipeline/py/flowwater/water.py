@@ -2,8 +2,8 @@
 Water mask of the flow-water step (F2.2): from a Stack, the water, its split into river
 channel and reservoir zone, the reservoir polygons and a lake check.
 
-1. Per look: water_look = SCL valid & MNDWI > mndwiMin & NDVI < ndviMax; water = frequency over
-   the valid looks >= minFreq with >= minValidLooks valid looks.
+1. Per look: valid pixels count as water when they pass both index thresholds or both dark-water
+   reflectance limits. Water frequency over valid looks must be >= minFreq with >= minValidLooks.
 2. Square closing (padded, so the AOI border is not eroded), small holes (islands, bars) filled,
    only 8-connected components touching the course corridor kept.
 3. Reservoir zone = opening of the water by a disk of radius minHalfWidthM, done with distance
@@ -78,8 +78,10 @@ def look_indices(cfg: Config, look: Look, scl_valid: tuple[int, ...] | None = No
         finite &= np.isfinite(b[n])
     valid = np.isin(look.scl, scl_valid) & finite
     with np.errstate(invalid="ignore"):
-        wet = valid & (mndwi > w.mndwi_min) & (ndvi < w.ndvi_max)
-    return mndwi, ndvi, valid, wet
+        wet = (mndwi > w.mndwi_min) & (ndvi < w.ndvi_max)
+        if w.dark_nir_max > 0 and w.dark_swir_max > 0:
+            wet |= (b["nir"] < w.dark_nir_max) & (b["swir16"] < w.dark_swir_max)
+    return mndwi, ndvi, valid, valid & wet
 
 
 def water_frequency(cfg: Config, stack: Stack,
