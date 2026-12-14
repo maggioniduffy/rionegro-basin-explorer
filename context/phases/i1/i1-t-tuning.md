@@ -126,3 +126,5 @@
   - Run 49363325151 (2026-12-14, detector f3.6.0): 8 of 8 published, version `da2330948575` (PR #30). All five lakes are
     in `groups`. Against `10a1ebe474bb` no section lost its net: the nine ids gone (limay-018, 022, 050, 095-100) are now
     covered by their lake net. Only limay-102 changed among the existing nets. limay-000 is the one Limay section left without a net.
+  - Owner check on the PR #30 preview (2026-12-14), lakes and limay-003: "all look good". **Passed.** PR #30 went into
+    main (`9909db4`) and is live. Left in I1.T: limay-000; then the Neuquén and Negro nets, to lift their pause.
