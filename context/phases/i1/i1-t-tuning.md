@@ -128,3 +128,5 @@
     covered by their lake net. Only limay-102 changed among the existing nets. limay-000 is the one Limay section left without a net.
   - Owner check on the PR #30 preview (2026-12-14), lakes and limay-003: "all look good". **Passed.** PR #30 went into
     main (`9909db4`) and is live. Left in I1.T: limay-000; then the Neuquén and Negro nets, to lift their pause.
+  - Owner, 2026-12-14: "limay-000 I see it on app / Leave them like this for now". limay-000 keeps the line animation
+    (no net) and the Neuquén and Negro stay paused. I1.T closed for the Limay; no run is planned.
