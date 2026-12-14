@@ -36,7 +36,7 @@ from flowwater.water import run_water
 log = logging.getLogger("flowwater")
 
 # Bump whenever the output logic changes (water, network, contract): it invalidates every inputsHash.
-FLOWWATER_VERSION = "f3.2.0"
+FLOWWATER_VERSION = "f3.3.0"
 
 
 def _die(msg: str) -> "None":

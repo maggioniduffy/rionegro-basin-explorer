@@ -15,7 +15,8 @@ multi-branch network with reservoirs as hubs, dam connectors, flow shares and fl
    connectorMaxM to the next reservoir or free end, then dead ends are pruned. Flow components (graph +
    hubs) separated along the course by less than connectorMaxM are bridged by a flagged connector; wider
    gaps are reported.
-4. Orientation per edge: course chainage, else the GLO-30 drop, else the course tangent. Capacity =
+4. Orientation per edge: extrapolated course chainage, else the GLO-30 drop, else the course tangent.
+   Cycles among branches reverse the least reliable orientations. Capacity =
    mean width ** capacityExponent; share = capacity / sum over the out-edges of a node; flux flows
    from the sources (total 1) in topological order. A reservoir is two hubs, res:<id>:in (ports whose
    branch flows into it) and res:<id>:out; the flux of the in hub passes to the out hub. Shares and flux
@@ -424,6 +425,26 @@ def _pix(rc: np.ndarray, shape) -> tuple[np.ndarray, np.ndarray]:
 
 # ---------------------------------------------------------------- orientation
 
+def course_chainage(course: LineString, xy) -> float:
+    """Project onto the course, extending its first and last segments as rays."""
+    s = course.project(Point(xy))
+    length = course.length
+    if 0 < s < length or length == 0:
+        return s
+    coords = course.coords
+    before = s == 0
+    x, y = coords[0 if before else -1]
+    indices = range(1, len(coords)) if before else range(len(coords) - 2, -1, -1)
+    for i in indices:
+        nx_, ny_ = coords[i]
+        dx, dy = nx_ - x, ny_ - y
+        distance = math.hypot(dx, dy)
+        if distance > 0:
+            outward = min(0.0, ((xy[0] - x) * dx + (xy[1] - y) * dy) / distance)
+            return s + outward if before else s - outward
+    return s
+
+
 def course_tangent(course: LineString, s: float) -> np.ndarray:
     a = course.interpolate(max(s - 5.0, 0.0))
     b = course.interpolate(min(s + 5.0, course.length))
@@ -437,8 +458,8 @@ def orient_edge(course: LineString, a_xy, b_xy, mid_xy, z_a: float, z_b: float,
     """(flip, how) for an edge from a to b: flip when the flow runs b -> a.
     course: chainage when the ends are orientMinM apart along the course; dem: high to low when
     both elevations are finite and differ by demMinDropM; tangent: edge vector . course tangent."""
-    s_a = course.project(Point(a_xy))
-    s_b = course.project(Point(b_xy))
+    s_a = course_chainage(course, a_xy)
+    s_b = course_chainage(course, b_xy)
     if abs(s_b - s_a) >= nc.orient_min_m:
         return s_b < s_a, "course"
     if math.isfinite(z_a) and math.isfinite(z_b) and abs(z_a - z_b) >= nc.dem_min_drop_m:
@@ -466,6 +487,26 @@ def count_cycles(D: nx.MultiDiGraph) -> int:
     if nx.is_directed_acyclic_graph(S):
         return 0
     return sum(1 for _ in itertools.islice(nx.simple_cycles(S), MAX_CYCLES))
+
+
+def _break_cycles(D: nx.MultiDiGraph) -> None:
+    # Work only within cyclic components. Accept their strongest edges first, so an edge
+    # that would close a cycle is at most as reliable as each edge on the return path.
+    rank = {"course": 0, "dem": 1, "tangent": 2}
+    for nodes in list(nx.strongly_connected_components(D)):
+        if len(nodes) < 2:
+            continue  # the skeleton's self-loops were already dropped
+        acyclic = nx.DiGraph()
+        acyclic.add_nodes_from(nodes)
+        edges = sorted(D.subgraph(nodes).edges(keys=True, data=True),
+                       key=lambda e: (rank[e[3]["orient"]], e[0], e[1], e[2]))
+        for u, v, key, data in edges:
+            if nx.has_path(acyclic, v, u):
+                D.remove_edge(u, v, key)
+                D.add_edge(v, u, **{**data, "path": data["path"][::-1]})
+                acyclic.add_edge(v, u)
+            else:
+                acyclic.add_edge(u, v)
 
 
 def apply_shares(D: nx.MultiDiGraph) -> float:
@@ -800,18 +841,13 @@ def _guards(stack: Stack, wr: WaterResult, nc: NetworkConfig, res_m: float) -> G
     else:
         zd = np.full(shape, np.inf)
     t = stack.grid.transform
-    ends = np.array([stack.course_xy[0], stack.course_xy[-1]])
 
     def zone(pos) -> bool:
         r, c = _pix(np.asarray(pos)[None], shape)
         return bool(zd[r[0], c[0]] <= nc.port_touch_m)
 
     def free(pos) -> bool:
-        r, c = int(round(pos[0])), int(round(pos[1]))
-        if min(r, c, shape[0] - 1 - r, shape[1] - 1 - c) >= BORDER_PX:
-            return False
-        xy = rc_to_xy(np.asarray(pos)[None], t)[0]
-        return bool(np.hypot(*(ends - xy).T).min() <= 2 * nc.cover_tol_m)
+        return _is_terminal(pos, shape, t, stack.course_xy, nc)
 
     return Guards(zone, free)
 
@@ -835,6 +871,7 @@ def _direct(G, course: LineString, dem: np.ndarray, t: Affine, nc: NetworkConfig
         f, to = (b_n, a_n) if flip else (a_n, b_n)
         D.add_edge(f, to, path=_oriented(d, f), kind=d["kind"], narrow=d["narrow"], orient=how,
                    mean_width=d["mean_width"], const_width=d["kind"] == "connector")
+    _break_cycles(D)
     return D, counts
 
 
@@ -938,9 +975,10 @@ def build_network(cfg: Config, stack: Stack, wr: WaterResult) -> Network:
     channel_km = sum(path_len_m(d["path"], res) for _, _, d in chan.edges(data=True)) / 1000.0
 
     connectors, gaps = add_connectors(G, wr.reservoirs, course, t, nc, res)
+    # Connector searches use distances on the finite course. Orientation and exported
+    # nodes use extended chainage to distinguish points beyond the same course end.
     for n, d in G.nodes(data=True):
-        if "s" not in d:
-            d["s"] = course.project(Point(rc_to_xy(d["pos"][None], t)[0]))
+        d["s"] = course_chainage(course, rc_to_xy(d["pos"][None], t)[0])
 
     D, orient = _direct(G, course, stack.dem, t, nc)
     for *_, d in D.edges(data=True):
