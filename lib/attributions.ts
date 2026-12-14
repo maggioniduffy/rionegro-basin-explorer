@@ -6,7 +6,12 @@
  */
 import { isRegionId, type KnownRegionId } from "@/regions";
 import { getEffluentRegion } from "./effluent/registry";
-import { BASEMAP_CREDIT, FLOW_VERSIONS } from "./map/config";
+import {
+  aerialImageryFor,
+  BASEMAP_CREDIT,
+  EOX_CREDIT,
+  FLOW_VERSIONS,
+} from "./map/config";
 
 export type SourceId =
   | "hydrosheds"
@@ -14,6 +19,7 @@ export type SourceId =
   | "gires"
   | "hydrolakes"
   | "ign"
+  | "ignAerial"
   | "aprhi"
   | "osm"
   | "terrain"
@@ -66,10 +72,29 @@ const APRHI: Source = {
 
 /** The sources a region credits, with its product name in the HydroSHEDS notice. */
 export function sourcesFor(region: KnownRegionId, product: string): Source[] {
+  const aerial = aerialImageryFor(region);
+  const aerialSources: Source[] = aerial
+    ? [
+        {
+          id: "ignAerial",
+          name: "Instituto Geográfico Nacional de la República Argentina (IGN), mosaicos_vuelos",
+          url: "https://www.ign.gob.ar/NuestrasActividades/InformacionGeoespacial/ServiciosOGC",
+          license: {
+            name: "IGN, Términos y Condiciones",
+            url: "https://www.ign.gob.ar/descargas/tyc1.html",
+          },
+          credit: aerial.attribution,
+          citations: [],
+        },
+      ]
+    : [];
   // Sentinel-2 and the Copernicus DEM are credited only where the region publishes flow nets.
-  const all = [...SOURCES, ...(FLOW_VERSIONS[region] ? FLOW_SOURCES : [])].map(
-    (s) =>
-      s.id === "hydrosheds" ? { ...s, notice: hydroshedsNotice(product) } : s,
+  const all = [
+    ...SOURCES,
+    ...aerialSources,
+    ...(FLOW_VERSIONS[region] ? FLOW_SOURCES : []),
+  ].map((s) =>
+    s.id === "hydrosheds" ? { ...s, notice: hydroshedsNotice(product) } : s,
   );
   // Regions with an effluent config (the discharge simulator) add the forecast inputs.
   const effluent =
@@ -195,8 +220,7 @@ const SOURCES: Source[] = [
       name: "CC BY-NC-SA 4.0",
       url: "https://creativecommons.org/licenses/by-nc-sa/4.0/",
     },
-    credit:
-      "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)",
+    credit: EOX_CREDIT,
     citations: [],
   },
 ];

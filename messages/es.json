@@ -92,6 +92,7 @@
       "gires": "GIRES v1.0 (Messager et al., 2021)",
       "hydrolakes": "HydroLAKES (Messager et al., 2016)",
       "ign": "FUENTE: Instituto Geográfico Nacional de la República Argentina",
+      "ignAerial": "Fotos aéreas: IGN, el servicio no indica las fechas",
       "osm": "© colaboradores de OpenStreetMap"
     },
     "maplibre": {
@@ -347,6 +348,7 @@
     "regulation": "Grado de regulación",
     "speedNote": "El color de las partículas indica una velocidad relativa e ilustrativa. Ninguna fuente mide la velocidad, por eso no son km/h ni m/s: es mayor en el centro del cauce y donde se angosta, suponiendo profundidad constante.",
     "imagery": "Imágenes: Sentinel-2 sin nubes, 10 m. Se ven borrosas con este zoom.",
+    "imageryAerial": "Fotos aéreas: IGN, el servicio no indica las fechas.",
     "notes": "Notas del tramo",
     "controls": {
       "label": "Controles del flujo",
@@ -405,6 +407,10 @@
         "usedFor": "Nombres de ríos, arroyos, lagos y represas; cursos permanentes que faltan en HydroRIVERS; lagos adicionales; ubicación de represas.",
         "terms": "El IGN no participa en esta aplicación, ni la patrocina ni la avala. Los datos derivados de las capas del IGN se comparten de forma libre y gratuita.",
         "usedForCba": "Fuera de la provincia de Córdoba: cursos de agua y sus nombres, lagos y embalses; posición de las represas; nombres alternativos para la búsqueda."
+      },
+      "ignAerial": {
+        "usedFor": "Fotos aéreas: IGN, el servicio no indica las fechas.",
+        "terms": "Las condiciones generales de descarga del IGN exigen citar la fuente, conservar los metadatos originales disponibles y compartir los datos gratuitamente. El uso comercial se limita a obras derivadas. El IGN no participa en esta aplicación, ni la patrocina ni la avala."
       },
       "aprhi": {
         "usedFor": "Dentro de la provincia de Córdoba: cursos de agua y sus nombres, lagos, embalses y los contornos de cuencas, subcuencas y unidades de gestión hídrica.",

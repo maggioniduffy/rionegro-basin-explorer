@@ -27,6 +27,7 @@ const CAVEATS = [
 /** Sources whose license terms need a sentence of explanation. */
 const TERMS = {
   ign: "ign.terms",
+  ignAerial: "ignAerial.terms",
   aprhi: "aprhi.terms",
   osm: "osm.terms",
   eox: "eox.terms",

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
+import { useRegion } from "@/components/RegionProvider";
 import { getMainMap } from "@/lib/map/main-map";
 import { renderSnapshot, snapshotFileName } from "@/lib/map/snapshot";
 import { THEME_COLORS } from "@/lib/map/style";
@@ -13,6 +14,7 @@ const TEXT_COLOR = { dark: "#eef0e8", light: "#13233d" } as const;
 /** Saves the current view as a PNG, attribution included. */
 export function SnapshotButton() {
   const t = useTranslations("map");
+  const region = useRegion();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -23,14 +25,9 @@ export function SnapshotButton() {
     setFailed(false);
     try {
       const theme = useMapStore.getState().theme;
-      // The credits exactly as the map shows them, links flattened to their text.
-      const attribution =
-        map
-          .getContainer()
-          .querySelector(".maplibregl-ctrl-attrib-inner")
-          ?.textContent?.trim() ?? "";
       const blob = await renderSnapshot(map, {
-        attribution,
+        region,
+        aerialDescription: t("attribution.ignAerial"),
         background: THEME_COLORS[theme].mask,
         foreground: TEXT_COLOR[theme],
       });

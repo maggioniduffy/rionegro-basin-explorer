@@ -3,6 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useContext, useEffect, useState } from "react";
 import { useRegion } from "@/components/RegionProvider";
+import { hasFlowAerialPhotos } from "@/lib/flow/imagery";
 import {
   Caveats,
   Group,
@@ -171,6 +172,7 @@ function SectionDetails({
   net: FlowNetPub | null | undefined;
 }) {
   const t = useTranslations("flow");
+  const region = useRegion();
   const f = useFormat();
   const fmt = useFormatter();
   const floating = useContext(PanelVariant) === "floating";
@@ -271,7 +273,13 @@ function SectionDetails({
           {facts && facts.reservoirs > 0 && <p>{t("channel.reservoir")}</p>}
           {facts?.split && <p>{t("channel.shares")}</p>}
           <p>{t("speedNote")}</p>
-          <p>{t("imagery")}</p>
+          <p>
+            {t(
+              hasFlowAerialPhotos(region, section.id)
+                ? "imageryAerial"
+                : "imagery",
+            )}
+          </p>
         </div>
       </details>
 

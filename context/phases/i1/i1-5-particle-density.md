@@ -15,3 +15,5 @@
 
   **Owner check (open).** In flow mode at 4×, in a river section and in a lake: at least ~50 fps, else drop 4×. Also
   look at the extra row on a phone, in EN and ES.
+
+**Owner check (2026-12-14):** "4x it's ok too". 4× stays.

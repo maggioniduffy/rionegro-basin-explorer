@@ -2,17 +2,21 @@
 
 # I1.2 + I1.4, I1.3 — High-res source, more zoom, alignment check
 
-- [ ] **I1.2 + I1.4 High-res source and more zoom** _(builder; reviewer: license, cost)_. Blocked by I1.1.
-  - Add a second raster source (IGN `mosaicos_vuelos` WMTS, `pipeline/SOURCES.md`) that blends in above about
-    z13–14, EOX Sentinel-2 below filling its gaps. `nqn` only; `cba` keeps EOX. Map the IGN footprint over the
-    basin first (which reaches have tiles). Put its URL and attribution in env vars like `NEXT_PUBLIC_IMAGERY_TILE_URL`. Keep the attribution and
-    the snapshot stamp (`lib/map/snapshot.ts`) correct for both sources.
-  - Raise `MAP_MAXZOOM` (13) and `FLOW_MAXZOOM` (14.5, `lib/flow/config.ts`) to where the new imagery stays sharp
-    (target z16–17 for flow, measured on screen, not guessed); set the raster source's `maxzoom` to the provider's
-    real max so MapLibre overzooms rather than requesting tiles that don't exist.
-  - HydroRIVERS lines drift off the imagery at close zoom (`lib/map/config.ts`): at high zoom, show only IGN lines
-    and channel outlines, or fade the HydroRIVERS lines. Check the mask and the particle trail widths at the new
-    zooms.
+- [x] **I1.2 + I1.4 High-res source and more zoom** _(builder; reviewer: license, cost)_.
+  - Río Negro uses IGN `mosaicos_vuelos` above EOX, blending from map z13 to z14.
+    Empty or slow tiles leave EOX visible. The regional URL and credit are in
+    `regions/nqn/imagery.config.json`; `NEXT_PUBLIC_IGN_IMAGERY_TILE_URL` optionally overrides the URL.
+    The map attribution, attributions page and snapshot stamp credit the photos.
+  - The main map caps at z15 in Río Negro and z13 in Córdoba. Flow caps at z17
+    on verified sections and z14.5 elsewhere. The coverage generator checks the
+    alpha of every pixel along the published station course at WMTS z16 after
+    selecting z10 positives and their neighbours. Its allowlist is
+    `regions/nqn/imagery-coverage.json`. MapLibre overzooms the aerial source
+    beyond WMTS z18.
+  - Río Negro's HydroRIVERS lines fade from z14 to z16. IGN lines and water
+    outlines keep their existing widths. Flow keeps width sampling from local
+    channel bounds and the existing density controls.
 
-- [ ] **I1.3 Flow close-up and mask alignment check**: the F1 flow close-up and the mask still line up with the new
-      imagery; drop the "soft imagery" note in the flow panel if it no longer applies.
+- [ ] **I1.3 Flow close-up and mask alignment check**. The flow panel replaces the
+      soft imagery note on verified sections. Owner check at z17 for channel and
+      mask alignment, particle spacing and the transition across a photo edge.

@@ -45,12 +45,12 @@ here; the detail, acceptance and done-notes of each item are in its file.
 | [x]    | I1.0 Imagery candidates and licenses                      | [i1-0-1-imagery-license.md](i1/i1-0-1-imagery-license.md)       |
 | [x]    | I1.1 Owner decision on provider (IGN, `nqn` only)         | [i1-0-1-imagery-license.md](i1/i1-0-1-imagery-license.md)       |
 | [x]    | I1.P Water probe (`flow-water probe`)                     | [i1-p-probe.md](i1/i1-p-probe.md)                               |
-| [ ]    | I1.T Tuning loop with the owner (mask + flow decisions)   | [i1-t-tuning.md](i1/i1-t-tuning.md)                             |
+| [x]    | I1.T Tuning loop with the owner (mask + flow decisions)   | [i1-t-tuning.md](i1/i1-t-tuning.md)                             |
 | [ ]    | I1.2 + I1.4 High-res source and more zoom (blocked: I1.1) | [i1-2-highres-imagery.md](i1/i1-2-highres-imagery.md)           |
 | [ ]    | I1.3 Flow close-up and mask alignment check               | [i1-2-highres-imagery.md](i1/i1-2-highres-imagery.md)           |
-| [ ]    | I1.5 Particle density control (independent)               | [i1-5-particle-density.md](i1/i1-5-particle-density.md)         |
+| [x]    | I1.5 Particle density control (independent)               | [i1-5-particle-density.md](i1/i1-5-particle-density.md)         |
 | [ ]    | I1.6 Vercel CDN cache for tiles and flow                  | [i1-6-cdn-cache.md](i1/i1-6-cdn-cache.md)                       |
-| [ ]    | I1.7 Whole reservoirs (after I1.T)                        | [i1-7-reservoirs.md](i1/i1-7-reservoirs.md)                     |
+| [x]    | I1.7 Whole reservoirs (after I1.T)                        | [i1-7-reservoirs.md](i1/i1-7-reservoirs.md)                     |
 |        | Recurring cost flags and owner checks                     | [i1-costs-and-owner-checks.md](i1/i1-costs-and-owner-checks.md) |
 
 Order: I1.T before I1.7; I1.2 needs I1.1 (done); I1.3 follows I1.2; I1.5 and I1.6 can go any time.
