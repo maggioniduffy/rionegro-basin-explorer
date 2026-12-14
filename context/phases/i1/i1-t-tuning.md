@@ -121,3 +121,5 @@
     upper-left arm rejoins the main channel in the new graph. Its smaller arc still has a free skeleton tip.
     All 51 paired publish verdicts are unchanged. The side-by-side pages under `data/work/nqn/wp-t4e/`
     are ready for owner review.
+  - Owner check of the WP-T4e pages (2026-12-14): 003, 102 and 068: "all 3 images ok!" **Passed.** Next: a remote run
+    for lake-10590, lake-10580, lake-10571 and limay-003, 007, 009, 068, 102 (needs the owner's OK).
