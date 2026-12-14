@@ -16,6 +16,13 @@ from the start station. The geometric walk links its ends over 5,783.6 m with ze
 The nine WP-T4b nets now all publish locally. Of the 35 older nets, the same 14 pass and the
 same 21 fail. Older Limay 068 now clears the endpoint check and still fails for its directed cycle.
 
+## I1 temporary flow-view pause (2026-12-14)
+
+The owner paused the Río Neuquén and Río Negro flow views until the Limay
+flow is settled. The app omits these two river slugs from the `nqn` flow
+index. Remove `neuquen` and `negro` from `PAUSED_FLOW_RIVERS` at the end of
+the phase to restore their flow views.
+
 ## I1.T dark water and network continuity (2026-12-14)
 
 WP-T4a (`3bbd5cc`) protects free ends at a grid border or near a course end. It extends the
