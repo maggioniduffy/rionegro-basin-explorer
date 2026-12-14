@@ -1,38 +1,50 @@
 import { Analytics } from "@vercel/analytics/next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
-import {
-  Instrument_Sans,
-  Instrument_Serif,
-  JetBrains_Mono,
-} from "next/font/google";
+import localFont from "next/font/local";
 import { cookies } from "next/headers";
 import {
   isTheme,
   THEME_COOKIE,
   THEME_COOKIE_MAX_AGE,
 } from "@/lib/theme-tokens";
+import "./fonts/fallbacks.css";
 import "./globals.css";
 
 // UI and body.
-const instrumentSans = Instrument_Sans({
+const instrumentSans = localFont({
+  src: "./fonts/instrument-sans/InstrumentSans-Latin.woff2",
   variable: "--font-instrument-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: "400 600",
+  style: "normal",
+  display: "swap",
+  preload: true,
+  adjustFontFallback: false,
+  fallback: ["InstrumentSansFallback"],
 });
 
 // Eyebrows, numbers and attribution lines.
-const jetbrainsMono = JetBrains_Mono({
+const jetbrainsMono = localFont({
+  src: "./fonts/jetbrains-mono/JetBrainsMono-Latin.woff2",
   variable: "--font-jetbrains-mono",
-  subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: "400 500",
+  style: "normal",
+  display: "swap",
+  preload: true,
+  adjustFontFallback: false,
+  fallback: ["JetBrainsMonoGreek", "JetBrainsMonoFallback"],
 });
 
 // Headlines and panel titles (the display face).
-const instrumentSerif = Instrument_Serif({
+const instrumentSerif = localFont({
+  src: "./fonts/instrument-serif/InstrumentSerif-Latin.woff2",
   variable: "--font-instrument-serif",
-  subsets: ["latin"],
   weight: "400",
+  style: "normal",
+  display: "swap",
+  preload: true,
+  adjustFontFallback: false,
+  fallback: ["InstrumentSerifFallback"],
 });
 
 // Runs only when no theme cookie is set: follow the system preference (dark is the
