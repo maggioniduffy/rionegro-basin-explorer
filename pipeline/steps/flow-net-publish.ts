@@ -9,7 +9,7 @@
  *    main arm, crossing reservoirs, or the reservoirs' sRange share; IGN wet coverage is only reported), and a section in
  *    public/flow/<id>/index.json that is not narrow or noDischarge. A rejected section gets a
  *    reason in the report; the app falls back to the F1 track for it.
- * 3. Output: public/flow/<id>/<sectionId>.net.json and nets.json (ids, reservoirSections), in
+ * 3. Output: public/flow/<id>/<netId>.net.json and nets.json (ids, reservoirSections, optional groups), in
  *    the flat folder that next.config.ts hashes. Stale *.net.json are removed; nothing else is.
  *    The 4 MB budget is checked before anything is written. Compact JSON, fixed key order: two
  *    runs give the same bytes.
@@ -25,9 +25,14 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { z } from "zod";
-import { flowIndexSchema } from "../../lib/flow/schema";
+import {
+  flowIndexSchema,
+  flowSectionSchema,
+  LAKE_NET_ID,
+} from "../../lib/flow/schema";
 import { flowNetSchema, type FlowNet } from "../../lib/flow/net-schema";
 import {
   flowNetPubSchema,
@@ -36,7 +41,13 @@ import {
 import { decodeNet, encodeNet, maxDecodeErrorM } from "../../lib/flow/net-pub";
 import { regionFile, rel, REGION_ID, ROOT, workPath } from "../lib/paths";
 import { writeReport } from "../lib/report";
-import { endsLinked, startNodes, type LinkedPath } from "../lib/net-gate";
+import {
+  endsLinked,
+  startNodes,
+  type CourseEnds,
+  type LinkedPath,
+} from "../lib/net-gate";
+import { readLakeGroups } from "../../scripts/lib/flow-water-select";
 
 const configSchema = z.strictObject({
   $comment: z.string().optional(),
@@ -113,7 +124,43 @@ async function writeAtomic(file: string, data: string) {
   await rename(tmp, file);
 }
 
-async function main() {
+async function readCourseEnds(
+  dir: string,
+  sections: string[],
+): Promise<CourseEnds> {
+  const readStations = async (id: string) => {
+    const file = path.join(dir, `${id}.json`);
+    if (!existsSync(file)) return undefined;
+    try {
+      const parsed = courseStationsSchema.safeParse(
+        JSON.parse(await readFile(file, "utf8")),
+      );
+      if (!parsed.success) return undefined;
+      const { lon, lat } = parsed.data.stations;
+      if (lon.length && lon.length === lat.length)
+        return {
+          start: [lon[0]!, lat[0]!] as const,
+          end: [lon.at(-1)!, lat.at(-1)!] as const,
+        };
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+  };
+  const first = sections[0]!;
+  const last = sections.at(-1)!;
+  if (first === last) return (await readStations(first)) ?? {};
+  const [upstream, downstream] = await Promise.all([
+    readStations(first),
+    readStations(last),
+  ]);
+  return { start: upstream?.start, end: downstream?.end };
+}
+
+const courseStationsSchema = z.object({
+  stations: flowSectionSchema.shape.stations.pick({ lon: true, lat: true }),
+});
+
+export async function publishFlowNets() {
   const configFile = regionFile("flow-net-publish.config.json");
   if (!existsSync(configFile))
     throw new Error(
@@ -139,13 +186,24 @@ async function main() {
   const indexReason = new Map(
     index.rivers.flatMap((r) => r.sections.map((s) => [s.id, s.reason])),
   );
-
   const candidates = Object.entries(water.sections)
     .filter(([, s]) => s.inputsHash && !s.error)
     .map(([id]) => id)
     .sort();
+  const lakeGroups = candidates.some((id) => LAKE_NET_ID.test(id))
+    ? await readLakeGroups(
+        regionFile("flow-water.config.json"),
+        index.rivers.flatMap((river) =>
+          river.sections.map(({ id, index }) => ({
+            id,
+            index,
+            river: river.slug,
+          })),
+        ),
+      )
+    : new Map<string, string[]>();
 
-  const published: {
+  const accepted: {
     id: string;
     text: string;
     net: FlowNet;
@@ -155,7 +213,6 @@ async function main() {
     wetCourseCoverage: number | null;
   }[] = [];
   const rejected: { id: string; reasons: string[] }[] = [];
-  let maxErrM = 0;
   for (const id of candidates) {
     const file = path.join(waterDir, "out", `${id}.net.json`);
     const reasons: string[] = [];
@@ -188,7 +245,10 @@ async function main() {
           : 0;
       // The satellite network rules: ends linked first, then reservoir coverage. The IGN wet
       // coverage (wet) is reported, never required.
-      const linked = endsLinked(net, config.endsLinked);
+      const course = net.branches.length
+        ? await readCourseEnds(pubDir, lakeGroups.get(id) ?? [id])
+        : undefined;
+      const linked = endsLinked(net, config.endsLinked, course);
       if (linked.linked) {
         coverageBy = "endsLinked";
         linkedPath = linked.path;
@@ -200,8 +260,9 @@ async function main() {
         );
       wetCourseCoverage = wet;
     }
-    if (!indexReason.has(id)) reasons.push("not in index.json");
-    else {
+    const isLake = lakeGroups.has(id);
+    if (!isLake) {
+      if (!indexReason.has(id)) reasons.push("not in index.json");
       const r = indexReason.get(id);
       if (r === "narrow" || r === "noDischarge")
         reasons.push(`index reason ${r}`);
@@ -210,9 +271,8 @@ async function main() {
       rejected.push({ id, reasons });
       continue;
     }
-    const pub = flowNetPubSchema.parse(encodeNet(net));
-    maxErrM = Math.max(maxErrM, maxDecodeErrorM(net, decodeNet(pub)));
-    published.push({
+    const pub = flowNetPubSchema.parse(encodeNet(net, isLake));
+    accepted.push({
       id,
       text: json(pub),
       net,
@@ -223,6 +283,14 @@ async function main() {
     });
   }
 
+  const groups = Object.fromEntries(
+    accepted.flatMap(({ id }) => {
+      const members = lakeGroups.get(id);
+      return members ? [[id, members]] : [];
+    }),
+  );
+  const groupedMembers = new Set(Object.values(groups).flat());
+  const published = accepted.filter(({ id }) => !groupedMembers.has(id));
   const ids = published.map((p) => p.id);
   const reservoirSections = published
     .filter(
@@ -230,7 +298,17 @@ async function main() {
         indexReason.get(p.id) === "reservoir" && p.net.reservoirs.length > 0,
     )
     .map((p) => p.id);
-  const manifest = json({ region: REGION_ID, ids, reservoirSections }) + "\n";
+  const maxErrM = published.reduce(
+    (max, { net, pub }) => Math.max(max, maxDecodeErrorM(net, decodeNet(pub))),
+    0,
+  );
+  const manifest =
+    json({
+      region: REGION_ID,
+      ids,
+      reservoirSections,
+      ...(Object.keys(groups).length ? { groups } : {}),
+    }) + "\n";
   const perSection = published.map((p) => ({
     id: p.id,
     coverageBy: p.coverageBy,
@@ -289,7 +367,8 @@ async function main() {
   }
 }
 
-main().catch((err: unknown) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  publishFlowNets().catch((err: unknown) => {
+    console.error(err);
+    process.exit(1);
+  });

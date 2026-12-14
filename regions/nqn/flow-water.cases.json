@@ -1,6 +1,26 @@
 {
   "cases": [
     {
+      "name": "limay-005",
+      "section": "limay-005",
+      "note": "Owner report: \"5/6, ignoran canal en el medio\""
+    },
+    {
+      "name": "limay-006",
+      "section": "limay-006",
+      "note": "Owner report: \"5/6, ignoran canal en el medio\""
+    },
+    {
+      "name": "limay-056",
+      "section": "limay-056",
+      "note": "Owner report: \"56, ignora un canal\""
+    },
+    {
+      "name": "limay-068",
+      "section": "limay-068",
+      "note": "Owner report: \"68, mal canales\""
+    },
+    {
       "name": "limay-110",
       "section": "limay-110",
       "note": "known done section (F2/F3), probe smoke case"

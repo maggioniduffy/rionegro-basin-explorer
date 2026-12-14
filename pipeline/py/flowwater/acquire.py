@@ -18,10 +18,11 @@ Copernicus GLO-30 DEM on one UTM grid around the section's IGN course.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -34,9 +35,10 @@ from rasterio.enums import Resampling
 from rasterio.errors import RasterioIOError
 from rasterio.features import rasterize
 from rasterio.vrt import WarpedVRT
-from shapely.geometry import LineString, Polygon, box, mapping
+from shapely.geometry import LineString, MultiPolygon, Polygon, box, mapping
+from shapely.ops import transform as transform_geometry
 
-from flowwater.config import Config
+from flowwater.config import Config, LakeGroup
 from flowwater.paths import flow_dir, work_dir
 
 log = logging.getLogger("flowwater")
@@ -99,11 +101,14 @@ def load_course(region: str, section_id: str) -> tuple[np.ndarray, list[float]]:
     return lonlat, d["bbox"]
 
 
-def build_grid(cfg: Config, lonlat: np.ndarray) -> tuple[Grid, np.ndarray, LineString]:
+def build_grid(cfg: Config, lonlat: np.ndarray, lake: Polygon | MultiPolygon | None = None
+               ) -> tuple[Grid, np.ndarray, Polygon | MultiPolygon]:
     tf = pyproj.Transformer.from_crs("EPSG:4326", cfg.crs, always_xy=True)
     x, y = tf.transform(lonlat[:, 0], lonlat[:, 1])
     course_xy = np.column_stack([x, y])
     aoi = LineString(course_xy).buffer(cfg.corridor_m)
+    if lake is not None:
+        aoi = aoi.union(lake.buffer(cfg.lake_margin_m))
     r = cfg.resolution_m
     minx, miny, maxx, maxy = aoi.bounds
     minx, miny = math.floor(minx / r) * r, math.floor(miny / r) * r
@@ -111,6 +116,28 @@ def build_grid(cfg: Config, lonlat: np.ndarray) -> tuple[Grid, np.ndarray, LineS
     width, height = round((maxx - minx) / r), round((maxy - miny) / r)
     transform = Affine(r, 0, minx, 0, -r, maxy)
     return Grid(cfg.crs, transform, width, height), course_xy, aoi
+
+
+def prepare_lake(cfg: Config, region: str, group: LakeGroup):
+    """The virtual course, HydroLAKES geometry, and raster grid, without reading any bands."""
+    lonlat = np.concatenate([load_course(region, sid)[0] for sid in group.sections])
+    # Section boundaries can share a station. Keep the original outer endpoints.
+    keep = np.r_[True, np.any(lonlat[1:] != lonlat[:-1], axis=1)]
+    project = pyproj.Transformer.from_crs("EPSG:4326", cfg.crs, always_xy=True).transform
+    polygon = transform_geometry(project, group.polygon)
+    lake_cfg = replace(cfg, resolution_m=group.resolution_m or cfg.resolution_m)
+    grid, course, aoi = build_grid(lake_cfg, lonlat[keep], polygon)
+    return lake_cfg, grid, course, aoi, polygon
+
+
+def lake_grid_report(cfg: Config, grid: Grid) -> dict:
+    pixels = grid.width * grid.height
+    # The stack retains four float32 reflectance bands and one uint8 SCL per look.
+    # Allow another 160 bytes/px for read buffers, DEM, masks, EDT and network arrays.
+    return {"crs": grid.crs, "height": grid.height, "width": grid.width,
+            "pixels": pixels, "resolutionM": cfg.resolution_m,
+            "estimatedPeakMiB": math.ceil(pixels * (17 * cfg.stac.looks + 160) / 2**20),
+            "memoryBudgetMiB": cfg.lake_memory_budget_mib}
 
 
 def grid_from_bbox(cfg: Config, bbox: list[float]) -> tuple[Grid, Polygon]:
@@ -216,13 +243,15 @@ def check_lock(cfg: Config, lock: dict) -> None:
         raise ValueError("config changed since the scene lock; rerun with --reselect")
 
 
-def get_lock(cfg: Config, cache: Path, bbox: list[float], reselect: bool) -> dict:
+def get_lock(cfg: Config, cache: Path, bbox: list[float], reselect: bool, *,
+             match_bbox: bool = False) -> dict:
     path = cache / "scenes.lock.json"
     if path.is_file() and not reselect:
         lock = json.loads(path.read_text())
-        check_lock(cfg, lock)
-        log.info("scene lock reused: %s", path)
-        return lock
+        if not match_bbox or lock["query"].get("bbox") == bbox:
+            check_lock(cfg, lock)
+            log.info("scene lock reused: %s", path)
+            return lock
     lock = select_scenes(cfg, bbox)
     path.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
     log.info("scene lock written: %d looks of %d candidate items", len(lock["looks"]), lock["candidates"])
@@ -294,15 +323,22 @@ def acquire(cfg: Config, region: str, section_id: str, reselect: bool = False) -
 
 
 def acquire_on_grid(cfg: Config, section_id: str, grid: Grid, course_xy: np.ndarray, aoi,
-                    cache: Path, reselect: bool = False) -> Stack:
+                    cache: Path, reselect: bool = False, *, lake: bool = False) -> Stack:
     """Looks and DEM of one grid, cached in `cache`."""
     cache.mkdir(parents=True, exist_ok=True)
     warnings: list[str] = []
     aoi_mask = rasterize([(mapping(aoi), 1)], out_shape=(grid.height, grid.width),
                          transform=grid.transform, fill=0, dtype="uint8").astype(bool)
-    lock = get_lock(cfg, cache, grid_lonlat_bbox(grid), reselect)
+    lock = get_lock(cfg, cache, grid_lonlat_bbox(grid), reselect, match_bbox=lake)
     if len(lock["looks"]) < cfg.stac.looks:
         warnings.append(f"only {len(lock['looks'])} looks pinned, {cfg.stac.looks} wanted")
+
+    if lake:
+        # A moved grid can have the same shape. Key the rasters by grid and scene inputs.
+        key = json.dumps([grid.crs, tuple(grid.transform), grid.width, grid.height, lock["looks"]],
+                         sort_keys=True)
+        cache = cache / "rasters" / hashlib.sha256(key.encode()).hexdigest()
+        cache.mkdir(parents=True, exist_ok=True)
 
     looks, fractions = [], []
     with rasterio.Env(**GDAL_ENV):

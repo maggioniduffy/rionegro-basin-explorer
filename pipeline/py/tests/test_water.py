@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -33,6 +34,7 @@ def _old_inline(cfg, lk, scl_valid):
 
 def test_look_indices_matches_inline_formulas():
     cfg = parse_config(json.loads(CONFIG.read_text()), CONFIG)
+    cfg = replace(cfg, water=replace(cfg.water, dark_nir_max=0, dark_swir_max=0))
     rng = np.random.default_rng(0)
     bands = {n: rng.uniform(0.01, 0.4, (4, 5)).astype(np.float32) for n in BANDS}
     bands["green"][0, 0] = np.nan
@@ -49,3 +51,29 @@ def test_look_indices_matches_inline_formulas():
             assert g.dtype == e.dtype
             np.testing.assert_array_equal(g, e)
     assert got[2].any() and not got[2].all()
+
+
+def _pixel(green, red, nir, swir16):
+    bands = {name: np.array([[value]], dtype=np.float32) for name, value in
+             zip(("green", "red", "nir", "swir16"), (green, red, nir, swir16))}
+    return Look("2024-01-01", ["x"], bands, np.array([[2]], dtype=np.uint8))
+
+
+def test_dark_river_is_wet_with_nonpositive_mndwi():
+    cfg = parse_config(json.loads(CONFIG.read_text()), CONFIG)
+    mndwi, ndvi, valid, wet = look_indices(cfg, _pixel(0.020, 0.008, 0.012, 0.028))
+    assert mndwi.item() <= 0 and ndvi.item() > cfg.water.ndvi_max
+    assert valid.item() and wet.item()
+
+
+def test_bright_land_is_dry():
+    cfg = parse_config(json.loads(CONFIG.read_text()), CONFIG)
+    _, _, valid, wet = look_indices(cfg, _pixel(0.11, 0.13, 0.21, 0.24))
+    assert valid.item() and not wet.item()
+
+
+def test_mndwi_branch_still_detects_brighter_water():
+    cfg = parse_config(json.loads(CONFIG.read_text()), CONFIG)
+    mndwi, ndvi, valid, wet = look_indices(cfg, _pixel(0.20, 0.11, 0.08, 0.07))
+    assert mndwi.item() > cfg.water.mndwi_min and ndvi.item() < cfg.water.ndvi_max
+    assert valid.item() and wet.item()

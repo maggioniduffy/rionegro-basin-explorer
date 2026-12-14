@@ -101,3 +101,12 @@
   **Owner checks (WP-T1).**
   - View limay-102 in flow mode locally after a run and confirm the particles follow the main arm.
   - Approve a remote run (B1.2 dispatch) of the Limay sections without nets before it is dispatched.
+
+  **Cases (2026-12-14).**
+  - Owner reports (2026-12-09): "68, mal canales", "56, ignora un canal", "5/6, ignoran canal en el medio"
+    (section ids, Limay). On the first probe HTMLs: "056 esta ok", "068 tambien", "Los otros se cortan".
+  - Fixes, all global (DECISSIONS 2026-12-14): free course ends and cycle breaking (WP-T4a, `3bbd5cc`), dark-water
+    rule (WP-T4b, `b4eab19`). Owner check of the new HTMLs for limay-005 and 006 (2026-12-14): "Estan bien ambos
+    html". **Passed.**
+  - Run 48445799143 (2026-12-10, detector f3.2.0, before these fixes): of the five lakes only `lake-981` was
+    published. PR #25 is not to be merged; the lakes and the rejected sections need a new run.

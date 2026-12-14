@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FLOW_SPEEDS } from "./config";
+import { FLOW_DENSITIES, FLOW_SPEEDS } from "./config";
 
 /**
  * Shapes of the files written by pipeline/steps/flow-sections.ts into public/flow/<region>/.
@@ -90,7 +90,14 @@ export function isFlowSpeed(x: unknown): x is FlowSpeed {
   return (FLOW_SPEEDS as readonly unknown[]).includes(x);
 }
 
+export type FlowDensity = (typeof FLOW_DENSITIES)[number];
+
+export function isFlowDensity(x: unknown): x is FlowDensity {
+  return (FLOW_DENSITIES as readonly unknown[]).includes(x);
+}
+
 const SECTION_ID = /^([a-z0-9-]+)-(\d{3})$/;
+export const LAKE_NET_ID = /^lake-\d+$/;
 
 /** "limay-010" -> { river: "limay", index: 10 }; null if the id is not a section id. */
 export function parseSectionId(
@@ -98,4 +105,9 @@ export function parseSectionId(
 ): { river: string; index: number } | null {
   const m = SECTION_ID.exec(id);
   return m ? { river: m[1]!, index: Number(m[2]!) } : null;
+}
+
+/** Net files can belong to a section or a whole HydroLAKES reservoir. */
+export function isFlowNetId(id: string): boolean {
+  return LAKE_NET_ID.test(id) || parseSectionId(id) !== null;
 }

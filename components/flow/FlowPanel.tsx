@@ -15,6 +15,7 @@ import {
   loadNet,
   loadNets,
   loadSection,
+  netIdForSection,
   peekNet,
   peekSection,
 } from "@/lib/flow/data";
@@ -85,7 +86,10 @@ export function FlowPanel({ id }: { id: string }) {
   useEffect(() => {
     let alive = true;
     void loadNets(region)
-      .then((m) => (m.ids.includes(id) ? loadNet(region, id) : null))
+      .then((manifest) => {
+        const netId = netIdForSection(manifest, id);
+        return netId ? loadNet(region, netId) : null;
+      })
       .then((net) => {
         if (alive) setNetLoaded({ id, net });
       });

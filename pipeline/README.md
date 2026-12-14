@@ -451,11 +451,10 @@ section; F3 (the particle engine) will read this network to follow braided arms 
   `uv run --project pipeline/py --frozen flowwater`). The first run downloads Python 3.13 and the locked
   dependencies. It needs network access to AWS (Earth Search STAC, the `sentinel-cogs` and `copernicus-dem-30m`
   buckets); after the first run the windowed reads are cached in `data/work/<id>/flow-water/cache/`.
-- **Command.** `--region` is required (no default region). Without `--only` and `--rivers` every section of
-  `public/flow/<id>/index.json` is processed. `--only` takes section ids and inclusive ranges within one river
-  (`limay-110,limay-076..limay-102`; a mixed-river or reversed range is an error), `--rivers limay,negro` takes
-  every section of those river slugs; the two combine as a union. `--reselect` redoes the STAC search and
-  rewrites the scene locks.
+- **Command.** `--region` is required. Full and `--rivers` runs process one net per reservoir group and
+  one per ungrouped section. Use `--only lake-981` for a group, or explicitly request individual sections
+  by ID or inclusive same-river range (`limay-110,limay-076..limay-102`). The selections combine as a union.
+  `--reselect` redoes the STAC search and rewrites the scene locks.
 - **Batches and resume.** A section is skipped ("up to date" in the log) when its `net.json`, `qa.geojson` and
   `out/<id>.report.json` exist and the report's `inputsHash` matches: sha256 of the canonical region config, the
   section's `scenes.lock.json`, `public/flow/<id>/<sectionId>.json` and `FLOWWATER_VERSION` (`flowwater/cli.py`,
@@ -464,9 +463,19 @@ section; F3 (the particle engine) will read this network to follow braided arms 
   `report.json`. The HydroLAKES file (`lakeIoU`) is part of the hash, and `water.tif` must exist.
 - **Config.** `regions/<id>/flow-water.config.json` (grid CRS and resolution, corridor, STAC window, water,
   reservoir and network thresholds, DEM URL); a region without it stops with a message.
+  A valid look counts as wet when it passes both MNDWI and NDVI limits, or when its NIR and SWIR16
+  reflectance are both below `water.darkNirMax` and `water.darkSwirMax`, respectively. The dark-water
+  limits accept values in [0, 1]. Set either to 0 to disable that branch. Both keys work with the probe's
+  `--set` and `--search`.
+  `lakes` entries have `id` (`lake-<hylakId>`), `hylakId`, a same-river `sections` range, and optional
+  `resolutionM`. Each group uses its members' concatenated course. The grid covers its course buffer
+  and the HydroLAKES polygon buffered by `lakeMarginM` (500 m in `nqn`). The group hash includes the member
+  course files and lake polygon. Before bands are read, `report.json` records dimensions, pixel count and
+  estimated peak MiB in `lastRun.lakeGrids`. Groups over `lakeMemoryBudgetMiB` fail before reading rasters.
 - **Inputs.** `public/flow/<id>/<sectionId>.json` and `index.json` (the IGN course; read only) and
-  `data/work/<id>/lakes/lakes.geojson` (HydroLAKES, only for the `lakeIoU` check; run `lakes` first, else the
-  check is skipped with a warning).
+  `data/work/<id>/lakes/lakes.geojson` (HydroLAKES, required when the run selects a group). Group QA reports
+  `water.lakeIoU` against the full selected lake and `water.waterTouchesGridBorder` for open water at the
+  outer grid edge.
 - **Outputs**, all in `data/work/<id>/flow-water/`, nothing in `public/` or `data/out/`:
   `out/<sectionId>.report.json` (that section's part of the report, deterministic: no timings or dates),
   `out/<sectionId>.net.json` (schema `flow-net/1`: nodes, branches, reservoirs with ports and drift, `qa`;
@@ -549,7 +558,7 @@ F3.2 (`nqn` only for now): publishes the finished `flow-net/1` networks of `pipe
 `flow-net-pub/1` files for the F3 particle engine. `--region` is required.
 
 - **Inputs.** `data/work/<id>/flow-water/report.json` (the candidates: sections with an `inputsHash` and no
-  `error`), their `out/<sectionId>.net.json`, `public/flow/<id>/index.json`, and
+  `error`), their `out/<sectionId>.net.json`, `public/flow/<id>/index.json`, the section files' stations, and
   `regions/<id>/flow-net-publish.config.json` (`shareTol`, `minReservoirCoverage`, `endsLinked`, `maxTotalBytes`).
 - **QA gate.** A section is rejected, with a reason in the report, if: the net fails `flowNetSchema`;
   `qa.cycles` is not 0; the attribution lacks "Contains modified Copernicus Sentinel data" or "Copernicus
@@ -563,7 +572,10 @@ F3.2 (`nqn` only for now): publishes the finished `flow-net/1` networks of `pipe
   not IGN). Tried first; IGN `qa.wetCourseCoverage` is reported per section and never required. It passes when a
   directed path through the branches runs from a start (source or reservoir outlet, or an outlet of a reservoir
   whose `sRange` starts within `endTolM`) with `s <= endTolM` to a `sink` with `s >= courseLengthM - endTolM` (or
-  to an inlet of a reservoir whose `sRange` ends within `endTolM` of the course end). Reservoirs are crossed from
+  to an inlet of a reservoir whose `sRange` ends within `endTolM` of the course end). The walk can also start
+  or finish at the closest point on a directed branch within `endTolM` of the first or last course
+  station. For a lake group, these stations come from the first and last member sections. Only
+  the length traversed in the direction of flow counts. Reservoirs are crossed from
   each inlet to each outlet at zero length, not a connector (a pass-through edge that would close a cycle is
   skipped). Among such paths the one with the widest bottleneck (min `halfWidthM`) is taken, and it needs
   connector length share <= `maxConnectorShare`, length >= `minPathRatio` x `courseLengthM`, and `qa.insideWater`
@@ -576,6 +588,10 @@ minPathRatio}` (150, 0.95, 0.1, 0.5; provisional).
   index reason is `reservoir` and that have a reservoir, which the app makes flowable). Stale `*.net.json` are
   removed, nothing else. Same bytes on every run. Budget: `maxTotalBytes` (4 MB) for all of them, checked before
   anything is written, separate from the 8 MB of the sections.
+  Published lake nets keep `driftFrom` and add `groups` to the manifest, mapping each lake net to its
+  ordered section IDs. Their gate checks the same ends-linked or reservoir coverage rule over the
+  concatenated course. A published group replaces its members' individual nets. Groups that fail the
+  gate leave their member sections' existing behavior in place.
 - **`report.json`** (`data/work/<id>/flow-net-publish/`): `ok`, `checks`, counts (`candidates`, `published`,
   `publishedByEndsLinked`, `rejected`, `rejectedByReason`), `bytes`, `perSection` (raw and gzip bytes, `coverageBy`
   `endsLinked` | `reservoirs`, `wetCourseCoverage` for information, and the linked path's length, connector share,

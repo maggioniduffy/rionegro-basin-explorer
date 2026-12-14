@@ -19,7 +19,7 @@ import {
 } from "@/lib/url-state";
 
 /**
- * Keeps ?r= / ?reach= (and ?flow= / ?fs=, ?ef=) and the store in step. On load (and on back/forward)
+ * Keeps ?r= / ?reach= (and ?flow= / ?fs= / ?fd=, ?ef=) and the store in step. On load (and on back/forward)
  * the URL wins and the map fits to the selection or the flow section; afterwards the store
  * writes the URL. replaceState is integrated with the Next.js router, so a locale refresh keeps it.
  * A region with no flow data ignores ?flow= and drops it on the next write; ?ef= is dropped at
@@ -52,6 +52,8 @@ export function UrlSync() {
         }
         if (flow.section && flow.speed !== store.flowSpeed)
           store.setFlowSpeed(flow.speed);
+        if (flow.section && flow.density !== store.flowDensity)
+          store.setFlowDensity(flow.density);
       }
       // Effluent mode needs a region with a net and a reach in it, else the param is dropped.
       const parsed = hasEffluent(region) ? parseEffluent(params) : null;
@@ -78,6 +80,7 @@ export function UrlSync() {
         sameSelection(s.selection, prev.selection) &&
         s.flowSection === prev.flowSection &&
         s.flowSpeed === prev.flowSpeed &&
+        s.flowDensity === prev.flowDensity &&
         sameEffluent(s.effluent, prev.effluent)
       )
         return;
@@ -89,6 +92,7 @@ export function UrlSync() {
       const withFlow = flowSearch(new URLSearchParams(withSelection), {
         section: s.flowSection,
         speed: s.flowSpeed,
+        density: s.flowDensity,
       });
       const next = effluentSearch(new URLSearchParams(withFlow), s.effluent);
       if (next !== search) {

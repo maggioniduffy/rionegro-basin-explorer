@@ -91,7 +91,60 @@ const nodes: [string, number, "source" | "sink" | "split" | "join"][] = [
   ["m", 5_000, "split"],
 ];
 
+const course = {
+  start: [-70, LAT0] as const,
+  end: [-70, LAT0 + dLat(10_000)] as const,
+};
+
+function singleBranch(s: [number, number], geometryM: [number, number]) {
+  const net = build(
+    [
+      ["a", s[0], "source"],
+      ["b", s[1], "sink"],
+    ],
+    [
+      {
+        id: "arm",
+        from: "a",
+        to: "b",
+        lenM: Math.abs(geometryM[1] - geometryM[0]),
+      },
+    ],
+  );
+  net.branches[0]!.lat = geometryM.map((m) => LAT0 + dLat(m));
+  net.nodes.forEach((node, i) => {
+    node.lat = net.branches[0]!.lat[i]!;
+  });
+  return net;
+}
+
 describe("endsLinked", () => {
+  it("starts partway along a branch when the source projects past the start tolerance", () => {
+    const net = singleBranch([616, 10_000], [-2_000, 10_000]);
+    const result = endsLinked(net, opts, course);
+    expect(result.linked).toBe(true);
+    expect(result.path?.lengthM).toBeCloseTo(10_000);
+  });
+
+  it("ends partway along a branch when the sink projects before the end tolerance", () => {
+    const net = singleBranch([0, 9_000], [0, 12_000]);
+    const result = endsLinked(net, opts, course);
+    expect(result.linked).toBe(true);
+    expect(result.path?.lengthM).toBeCloseTo(10_000);
+  });
+
+  it("rejects a path whose branches never reach the start tolerance", () => {
+    const net = singleBranch([600, 10_000], [600, 10_000]);
+    const result = endsLinked(net, opts, course);
+    expect(result.linked).toBe(false);
+    expect(result.reason).toBe("no start within the course start tolerance");
+  });
+
+  it("rejects a single branch flowing from the course end to the start", () => {
+    const net = singleBranch([10_000, 0], [12_000, -2_000]);
+    expect(endsLinked(net, opts, course).linked).toBe(false);
+  });
+
   it("passes a linked main arm and picks the wider of two parallel arms", () => {
     const n = build(nodes, [
       { id: "n1", from: "a", to: "b", half: 20, lenM: 10_000 },

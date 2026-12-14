@@ -85,10 +85,11 @@ async function main() {
     !["pull", "push", "collect", "push-inputs"].includes(mode ?? "")
   )
     throw new Error(
-      "usage: --region <id> --mode pull|push|collect|push-inputs --only id,id",
+      "usage: --region <id> --mode pull|push|collect|push-inputs --only limay-001,lake-981",
     );
   const ids = (value("--only") ?? "").split(",").filter(Boolean);
-  if (!ids.every((id) => SAFE.test(id))) throw new Error("invalid section id");
+  if (!ids.every((id) => SAFE.test(id)))
+    throw new Error("invalid section or lake net id");
   const bucket = r2Env("R2_PIPELINE_BUCKET").bucket;
   const files = (id: string) => [
     `out/${id}.net.json`,

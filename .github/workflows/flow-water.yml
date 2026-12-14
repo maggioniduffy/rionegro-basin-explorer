@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       only:
-        description: Comma-separated ids/ranges, as pipeline:flow-water --only
+        description: Comma-separated section ids/ranges or lake ids (e.g. lake-981)
         required: false
         type: string
       rivers:
@@ -16,7 +16,7 @@ on:
         required: false
         type: string
       chunk:
-        description: Sections per matrix job
+        description: Nets per matrix job
         required: true
         default: "10"
         type: string
@@ -158,6 +158,7 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_CONTENT_BUCKET: basin-content
       - name: Write PR body
+        id: pr
         env:
           REGION: ${{ inputs.region }}
           RUN_ID: ${{ github.run_id }}
@@ -171,15 +172,39 @@ jobs:
             echo
             echo "flow-net-publish:"
             jq -r '"- ok: \(.ok), candidates: \(.candidates), published: \(.published), rejected: \(.rejected), bytes: \(.bytes)"' "data/work/$REGION/flow-net-publish/report.json"
+            jq -r --arg planned "$PLANNED" --slurpfile water "data/work/$REGION/flow-water/report.json" '
+              ($planned | split(",")) as $ids
+              | (.rejectedSections[]
+                 | .id as $id
+                 | select($ids | index($id))
+                 | "- Rejected `\($id)` — \(.reasons | join(", "))"),
+                (.perSection[]
+                 | select(.id | test("^lake-[0-9]+$"))
+                 | .id as $id
+                 | "- Published `\($id)` — coverageBy \(.coverageBy), lakeIoU \($water[0].sections[$id].water.lakeIoU // "unavailable")")
+            ' "data/work/$REGION/flow-net-publish/report.json"
             echo "flow-water:"
             jq -r '"- ok: \(.ok), sections: \(.totals.sections), failed: \(.totals.failed), warnings: \(.totals.warnings)"' "data/work/$REGION/flow-water/report.json"
             echo "content-publish:"
             jq -r '"- uploaded: \(.uploaded), skipped: \(.skipped), bytes: \(.bytes)"' "data/work/$REGION/content-publish/report.json"
           } > "$RUNNER_TEMP/pr-body.md"
+          report="data/work/$REGION/flow-net-publish/report.json"
+          # A rejected net does not fail the run, so show it as a warning and in the PR title.
+          jq -r --arg planned "$PLANNED" '
+            ($planned | split(",")) as $ids
+            | .rejectedSections[]
+            | .id as $id
+            | select($ids | index($id))
+            | "::warning title=Net not published::\($id): \(.reasons | join(", "))"
+          ' "$report"
+          jq -r --arg planned "$PLANNED" '
+            ($planned | split(",")) as $ids
+            | "summary=\([.perSection[].id | select(. as $id | $ids | index($id))] | length) of \($ids | length) published"
+          ' "$report" >> "$GITHUB_OUTPUT"
       - uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7.0.11
         with:
           branch: b1-nets-${{ github.run_id }}
-          title: "flow-water ${{ inputs.region }} (${{ github.run_id }})"
+          title: "flow-water ${{ inputs.region }}: ${{ steps.pr.outputs.summary }} (${{ github.run_id }})"
           body-path: ${{ runner.temp }}/pr-body.md
           commit-message: "Publish flow-water networks for ${{ inputs.region }}"
           add-paths: content/versions.json

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { flowNetNodeKindSchema } from "./net-schema";
+import { flowNetDriftFromSchema, flowNetNodeKindSchema } from "./net-schema";
 
 /**
  * Shape of public/flow/<region>/<sectionId>.net.json, schema "flow-net-pub/1": the compact,
@@ -65,6 +65,7 @@ export const flowNetPubSchema = z
         rings: z.array(z.array(int)),
         areaKm2: num,
         drift: z.tuple([num, num]),
+        driftFrom: flowNetDriftFromSchema.optional(),
         inlets: z.array(int.nonnegative()),
         outlets: z.array(z.tuple([int.nonnegative(), num, num.nullable()])),
       }),

@@ -82,12 +82,11 @@ function respawn(
   for (let k = 0; k < FLOW_TRAIL; k++) writeTrail(state, p, k);
 }
 
-export function createParticles(
-  track: Track,
+function allocateParticles(
   count: number,
-  rng: () => number,
+  previous?: ParticleState,
 ): ParticleState {
-  const state: ParticleState = {
+  return {
     count,
     s: new Float64Array(count),
     u: new Float64Array(count),
@@ -95,15 +94,62 @@ export function createParticles(
     maxAge: new Float32Array(count),
     v: new Float32Array(count),
     trail: new Float32Array(count * FLOW_TRAIL * 2),
-    head: 0,
-    trailClock: 0,
+    head: previous?.head ?? 0,
+    trailClock: previous?.trailClock ?? 0,
     scratch: new Float64Array(2),
   };
-  for (let p = 0; p < count; p++) {
+}
+
+function seedParticles(
+  state: ParticleState,
+  track: Track,
+  start: number,
+  rng: () => number,
+): void {
+  for (let p = start; p < state.count; p++) {
     respawn(state, track, p, rng);
     // Stagger ages so respawns do not happen in waves.
     state.age[p] = rng() * state.maxAge[p]!;
   }
+}
+
+function copyParticleRange(
+  target: ParticleState,
+  source: ParticleState,
+  start: number,
+  end: number,
+  offset = 0,
+): void {
+  for (const key of ["s", "u", "age", "maxAge", "v"] as const)
+    target[key].set(source[key].subarray(start, end), offset);
+  const stride = FLOW_TRAIL * 2;
+  target.trail.set(
+    source.trail.subarray(start * stride, end * stride),
+    offset * stride,
+  );
+}
+
+export function createParticles(
+  track: Track,
+  count: number,
+  rng: () => number,
+): ParticleState {
+  const state = allocateParticles(count);
+  seedParticles(state, track, 0, rng);
+  return state;
+}
+
+export function resizeParticles(
+  previous: ParticleState,
+  track: Track,
+  count: number,
+  rng: () => number,
+): ParticleState {
+  if (count === previous.count) return previous;
+  const state = allocateParticles(count, previous);
+  const retained = Math.min(count, previous.count);
+  copyParticleRange(state, previous, 0, retained);
+  seedParticles(state, track, retained, rng);
   return state;
 }
 
@@ -181,7 +227,7 @@ export function fillSegments(state: ParticleTrail, out: Float32Array): number {
 }
 
 // ---------------------------------------------------------------------------------------
-// Network mode (F3): particles on a branch network. The F1 functions above are untouched.
+// Network mode (F3): particles on a branch network.
 // ---------------------------------------------------------------------------------------
 
 /**
@@ -268,31 +314,85 @@ function respawnNet(
   for (let k = 0; k < FLOW_TRAIL; k++) writeTrail(state, p, k);
 }
 
+function allocateNetParticles(
+  count: number,
+  previous?: NetParticleState,
+): NetParticleState {
+  return {
+    ...allocateParticles(count, previous),
+    mode: new Int16Array(count),
+    x: new Float64Array(count),
+    y: new Float64Array(count),
+  };
+}
+
+function seedNetParticles(
+  state: NetParticleState,
+  net: FlowNetwork,
+  start: number,
+  rng: () => number,
+): void {
+  for (let p = start; p < state.count; p++) {
+    respawnNet(state, net, p, rng);
+    state.age[p] = rng() * state.maxAge[p]!;
+  }
+}
+
 export function createNetParticles(
   net: FlowNetwork,
   count: number,
   rng: () => number,
 ): NetParticleState {
-  // Nothing to seed (no flowing branch, no reservoir): an empty state, not a crash.
-  const n = net.seedCum.length > 0 ? count : 0;
-  const state: NetParticleState = {
-    count: n,
-    s: new Float64Array(n),
-    u: new Float64Array(n),
-    age: new Float32Array(n),
-    maxAge: new Float32Array(n),
-    v: new Float32Array(n),
-    trail: new Float32Array(n * FLOW_TRAIL * 2),
-    head: 0,
-    trailClock: 0,
-    scratch: new Float64Array(2),
-    mode: new Int16Array(n),
-    x: new Float64Array(n),
-    y: new Float64Array(n),
-  };
-  for (let p = 0; p < n; p++) {
-    respawnNet(state, net, p, rng);
-    state.age[p] = rng() * state.maxAge[p]!;
+  // Nothing to seed (no flowing branch, no reservoir): keep an empty state.
+  const state = allocateNetParticles(net.seedCum.length > 0 ? count : 0);
+  seedNetParticles(state, net, 0, rng);
+  return state;
+}
+
+function copyNetParticleRange(
+  target: NetParticleState,
+  source: NetParticleState,
+  start: number,
+  end: number,
+  offset = 0,
+): void {
+  copyParticleRange(target, source, start, end, offset);
+  for (const key of ["mode", "x", "y"] as const)
+    target[key].set(source[key].subarray(start, end), offset);
+}
+
+export function resizeNetParticles(
+  previous: NetParticleState,
+  net: FlowNetwork,
+  count: number,
+  rng: () => number,
+): NetParticleState {
+  const size = net.seedCum.length > 0 ? count : 0;
+  if (size === previous.count) return previous;
+  const state = allocateNetParticles(size, previous);
+  if (size > previous.count) {
+    copyNetParticleRange(state, previous, 0, previous.count);
+    seedNetParticles(state, net, previous.count, rng);
+    return state;
+  }
+
+  // Keep the current branch/reservoir proportions, including particles that have crossed an inlet.
+  const reservoirCount = previous.mode.reduce(
+    (total, mode) => total + Number(mode < 0),
+    0,
+  );
+  let reservoirs = Math.round((size * reservoirCount) / previous.count);
+  let branches = size - reservoirs;
+  let retained = 0;
+  for (let p = 0; retained < size; p++) {
+    if (previous.mode[p]! < 0) {
+      if (reservoirs === 0) continue;
+      reservoirs--;
+    } else {
+      if (branches === 0) continue;
+      branches--;
+    }
+    copyNetParticleRange(state, previous, p, p + 1, retained++);
   }
   return state;
 }

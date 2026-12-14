@@ -16,13 +16,15 @@ import {
   FLOW_VERTEX_FLOATS,
   hashSeed,
   mulberry32,
+  resizeNetParticles,
+  resizeParticles,
   stepNetParticles,
   stepParticles,
   type NetParticleState,
   type ParticleState,
   type ParticleTrail,
 } from "./particles";
-import type { FlowSection } from "./schema";
+import type { FlowDensity, FlowSection } from "./schema";
 import {
   createTrackParticles,
   fillTrackSegments,
@@ -60,12 +62,17 @@ interface PlaybackController {
 }
 
 export interface FlowController extends PlaybackController {
+  setDensity(density: FlowDensity): void;
   /**
    * Seeds the particles from the section id; null clears the layer. With a net they run on
    * its network (branches, reservoir drift); without one, or if the net seeds none, on the
    * section's track as in F1.
    */
-  setSection(section: FlowSection | null, net?: FlowNetPub | null): void;
+  setSection(
+    section: FlowSection | null,
+    net?: FlowNetPub | null,
+    minZoom?: number,
+  ): void;
 }
 
 export interface TrackFlowController extends PlaybackController {
@@ -204,6 +211,7 @@ function translatedMatrix(
 
 interface GlState {
   program: WebGLProgram;
+  particleCapacity: number;
   lineVao: WebGLVertexArrayObject;
   lineBuf: WebGLBuffer;
   pointVao: WebGLVertexArrayObject;
@@ -235,7 +243,7 @@ export function createFlowLayer(options?: TrackFlowOptions): {
     options?.palette.length === 1
       ? [options.palette[0]!, options.palette[0]!]
       : options?.palette;
-  const particleCount = options?.particleCount ?? FLOW_PARTICLES;
+  let particleCount = options?.particleCount ?? FLOW_PARTICLES;
   if (!Number.isSafeInteger(particleCount) || particleCount < 0)
     throw new RangeError("Particle count must be a nonnegative integer");
   let map: MapLibreMap | null = null;
@@ -251,10 +259,12 @@ export function createFlowLayer(options?: TrackFlowOptions): {
   let multiplier = 1;
   let animating = false;
   let lastT: number | null = null;
+  let minZoom = FLOW_MIN_ZOOM;
 
-  const maxLineVerts = particleCount * (FLOW_TRAIL - 1) * 2;
-  const lineData = new Float32Array(maxLineVerts * FLOW_VERTEX_FLOATS);
-  const pointData = new Float32Array(particleCount * FLOW_VERTEX_FLOATS);
+  const allocateLineData = (count: number) =>
+    new Float32Array(count * (FLOW_TRAIL - 1) * 2 * FLOW_VERTEX_FLOATS);
+  let lineData = allocateLineData(particleCount);
+  let pointData = new Float32Array(particleCount * FLOW_VERTEX_FLOATS);
   const matrix64 = new Float64Array(16);
   const matrix32 = new Float32Array(16);
   const colors = new Float32Array(
@@ -341,7 +351,32 @@ export function createFlowLayer(options?: TrackFlowOptions): {
 
   const sectionController: FlowController = {
     ...playback,
-    setSection(section, net) {
+    setDensity(density) {
+      const count = FLOW_PARTICLES * density;
+      if (count === particleCount) return;
+      particleCount = count;
+      lineData = allocateLineData(count);
+      pointData = new Float32Array(count * FLOW_VERTEX_FLOATS);
+      if (particles && rng) {
+        if (network)
+          particles = resizeNetParticles(
+            particles as NetParticleState,
+            network,
+            count,
+            rng,
+          );
+        else if (track)
+          particles = resizeParticles(
+            particles as ParticleState,
+            track,
+            count,
+            rng,
+          );
+      }
+      repaint();
+    },
+    setSection(section, net, sectionMinZoom = FLOW_MIN_ZOOM) {
+      minZoom = sectionMinZoom;
       lastT = null;
       network = null;
       if (!section) {
@@ -353,7 +388,7 @@ export function createFlowLayer(options?: TrackFlowOptions): {
         let netParticles: NetParticleState | null = null;
         if (net) {
           const built = buildNetwork(net);
-          netParticles = createNetParticles(built, FLOW_PARTICLES, rng);
+          netParticles = createNetParticles(built, particleCount, rng);
           if (netParticles.count > 0) {
             network = built;
             track = null;
@@ -368,7 +403,7 @@ export function createFlowLayer(options?: TrackFlowOptions): {
         }
         if (!netParticles) {
           track = buildTrack(section);
-          particles = createParticles(track, FLOW_PARTICLES, rng);
+          particles = createParticles(track, particleCount, rng);
           originX = track.originX;
           originY = track.originY;
         }
@@ -418,6 +453,7 @@ export function createFlowLayer(options?: TrackFlowOptions): {
       const points = makeStream(gl, program, pointData.byteLength);
       glState = {
         program,
+        particleCapacity: particleCount,
         lineVao: lines.vao,
         lineBuf: lines.buf,
         pointVao: points.vao,
@@ -460,7 +496,7 @@ export function createFlowLayer(options?: TrackFlowOptions): {
         1,
         Math.max(
           0,
-          (map.getZoom() - (FLOW_MIN_ZOOM - FLOW_FADE_ZOOMS)) / FLOW_FADE_ZOOMS,
+          (map.getZoom() - (minZoom - FLOW_FADE_ZOOMS)) / FLOW_FADE_ZOOMS,
         ),
       );
       // Animate only with a section, while it is visible and on screen, so a paused,
@@ -469,6 +505,15 @@ export function createFlowLayer(options?: TrackFlowOptions): {
         playing && particles !== null && opacity > 0 && !document.hidden;
       if (animating) advance(dt);
       if (!particles || opacity <= 0) return;
+
+      if (g.particleCapacity !== particleCount) {
+        // Replace the storage on the existing buffers and keep their VAO bindings.
+        gl.bindBuffer(gl.ARRAY_BUFFER, g.lineBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, lineData.byteLength, gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, g.pointBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, pointData.byteLength, gl.DYNAMIC_DRAW);
+        g.particleCapacity = particleCount;
+      }
 
       // Positions are relative to the track origin (float32); the origin is added in float64.
       translatedMatrix(

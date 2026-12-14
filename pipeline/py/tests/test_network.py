@@ -13,6 +13,7 @@ import pyproj
 from affine import Affine
 from shapely.geometry import box
 
+from flowwater import network
 from flowwater.config import NetworkConfig
 from flowwater.contract import reservoir_drift
 from flowwater.network import (
@@ -50,6 +51,49 @@ def test_orientation_by_chainage_then_dem():
     assert (flip, how) == (False, "dem")
     flip, how = orient_edge(course, (500, 0), (520, 0), (510, 0), 100.0, 105.0, NC)
     assert (flip, how) == (True, "dem")
+
+
+def test_free_end_guard_protects_border_or_course_end():
+    mask = np.zeros((40, 40), bool)
+    stack = SimpleNamespace(grid=SimpleNamespace(transform=Affine.scale(10)),
+                            course_xy=np.array([(105, 105), (305, 305)]))
+    guards = network._guards(stack, SimpleNamespace(water=mask, zone=mask), NC, 10)
+    assert guards.free((0, 39))
+    assert guards.free((10, 10))
+    assert not guards.free((30, 10))
+
+
+def test_orientation_uses_extrapolated_chainage_beyond_both_course_ends():
+    course = LineString([(0, 0), (0, 0), (1000, 0), (1000, 0)])
+    for a, b in [(-180, -80), (1080, 1180)]:
+        assert orient_edge(course, (a, 15), (b, -15), ((a + b) / 2, 0), 90, 100, NC) == (False, "course")
+    assert network.course_chainage(course, (-80, 15)) == -80
+    assert network.course_chainage(course, (1180, -15)) == 1180
+    assert network.course_chainage(course, (500, 15)) == 500
+
+
+def test_direct_breaks_cycles_at_the_least_reliable_edge(monkeypatch):
+    def orient(_course, a, b, mid, _za, _zb, _nc):
+        return False, {15.0: "course", 25.0: "dem", 35.0: "tangent"}[mid[0]]
+
+    monkeypatch.setattr(network, "orient_edge", orient)
+    course = LineString([(0, 0), (100, 0)])
+    dem = np.zeros((8, 8))
+    edges = [(0, 1, 1), (1, 2, 2), (2, 0, 3), (2, 0, 3)]
+    for order in [edges, edges[::-1]]:
+        G = nx.MultiGraph()
+        for n, p in enumerate([(1, 0), (1, 4), (4, 2)]):
+            G.add_node(n, pos=np.array(p))
+        for a, b, mid in order:
+            _edge(G, a, b, [G.nodes[a]["pos"], (2, mid), G.nodes[b]["pos"]])
+        nx.set_edge_attributes(G, 30.0, "mean_width")
+        D, _ = _direct(G, course, dem, Affine.scale(10), NC)
+        assert count_cycles(D) == 0
+        assert D.has_edge(0, 1) and D.has_edge(1, 2)
+        assert D.number_of_edges(0, 2) == 2
+        for edge in D[0][2].values():
+            assert edge["orient"] == "tangent"
+            np.testing.assert_array_equal(edge["path"][[0, -1]], [(1, 0), (4, 2)])
 
 
 def test_split_join_shares_and_flux():

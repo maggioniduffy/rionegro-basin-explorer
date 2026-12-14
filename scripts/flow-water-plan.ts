@@ -1,7 +1,7 @@
 /** Expand flow-water selection exactly as its Python CLI does, then make dispatch chunks. */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { chunkIds, selectIds } from "./lib/flow-water-select";
+import { chunkIds, readLakeGroups, selectIds } from "./lib/flow-water-select";
 
 function arg(name: string) {
   const at = process.argv.findIndex(
@@ -31,7 +31,11 @@ async function plan(
   const entries = index.rivers.flatMap((river) =>
     river.sections.map((section) => ({ ...section, river: river.slug })),
   );
-  return chunkIds(selectIds(entries, only, rivers), chunk);
+  const groups = await readLakeGroups(
+    path.join(process.cwd(), "regions", region, "flow-water.config.json"),
+    entries,
+  );
+  return chunkIds(selectIds(entries, only, rivers, groups), chunk);
 }
 
 async function main() {

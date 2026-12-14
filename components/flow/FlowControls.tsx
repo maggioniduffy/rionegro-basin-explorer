@@ -4,16 +4,22 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useRegion } from "@/components/RegionProvider";
-import { FLOW_SPEEDS } from "@/lib/flow/config";
+import { FLOW_DENSITIES, FLOW_SPEEDS } from "@/lib/flow/config";
 import { peekFlowIndex, useFlowIndex } from "@/lib/flow/data";
 import { findSection } from "@/lib/flow/pick";
 import { parseSectionId } from "@/lib/flow/schema";
 import { useMapStore } from "@/lib/store";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { FlowLegend } from "./FlowLegend";
 import { FlowZoomHint } from "./FlowZoomHint";
 
 const BTN =
   "text-secondary hover:text-text flex size-9 shrink-0 items-center justify-center rounded-lg hover:bg-(--panel-hover) disabled:pointer-events-none disabled:opacity-40";
+const OPTION =
+  "not-first:border-line min-h-9 min-w-9 px-1.5 font-mono text-xs not-first:border-l";
+const ACTIVE_OPTION = "bg-surface-active text-text font-semibold";
+const INACTIVE_OPTION =
+  "text-secondary hover:text-text hover:bg-(--panel-hover)";
 
 function IconButton({
   icon,
@@ -59,6 +65,37 @@ function PlayButton() {
   );
 }
 
+function DensityControl() {
+  const t = useTranslations("flow.controls");
+  const reduced = useReducedMotion();
+  const density = useMapStore((s) => s.flowDensity);
+  const setDensity = useMapStore((s) => s.setFlowDensity);
+  const effective = reduced ? 1 : density;
+  return (
+    <div className="flex items-center justify-center gap-2">
+      <span className="text-secondary text-xs">{t("density")}</span>
+      <div
+        role="group"
+        aria-label={t("density")}
+        className="border-line flex overflow-hidden rounded-lg border"
+      >
+        {FLOW_DENSITIES.map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={effective === value}
+            disabled={reduced}
+            onClick={() => setDensity(value)}
+            className={`${OPTION} disabled:pointer-events-none disabled:opacity-40 ${effective === value ? ACTIVE_OPTION : INACTIVE_OPTION}`}
+          >
+            {t("densityOption", { density: value })}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** The ids of the neighbouring sections up and down the river that can be shown. */
 function useNeighbours() {
   const region = useRegion();
@@ -82,7 +119,7 @@ function useNeighbours() {
 
 /**
  * Icon row shared by the desktop panel and the phone bar: play/pause, speed, upstream and
- * downstream, optionally exit; the speed legend sits below it.
+ * downstream, optionally exit. Particle density and the speed legend sit below it.
  */
 export function FlowControlBar({
   exit,
@@ -115,11 +152,7 @@ export function FlowControlBar({
               type="button"
               aria-pressed={speed === v}
               onClick={() => setSpeed(v)}
-              className={`not-first:border-line min-h-9 min-w-9 px-1.5 font-mono text-xs not-first:border-l ${
-                speed === v
-                  ? "bg-surface-active text-text font-semibold"
-                  : "text-secondary hover:text-text hover:bg-(--panel-hover)"
-              }`}
+              className={`${OPTION} ${speed === v ? ACTIVE_OPTION : INACTIVE_OPTION}`}
             >
               {t("controls.speedOption", { speed: v })}
             </button>
@@ -146,6 +179,7 @@ export function FlowControlBar({
         )}
         {trailing}
       </div>
+      <DensityControl />
       <FlowLegend />
     </section>
   );
