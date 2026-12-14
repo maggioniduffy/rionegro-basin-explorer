@@ -8,8 +8,12 @@ import {
   BASEMAP_CREDIT,
   BASEMAP_DEM_URL,
   BASEMAP_MAXZOOM,
+  AERIAL_IMAGERY_ID,
+  EOX_CREDIT,
+  EOX_TILE_URL,
   IMAGERY_MAXZOOM,
   MASK_LEVEL_COUNT,
+  aerialImageryFor,
   hasProvinceOutline,
   mapConfigFor,
   tilePaths,
@@ -305,6 +309,16 @@ export function localityFilter(show: boolean): FilterSpecification {
 }
 
 export const IMAGERY_LAYER_ID = "imagery";
+const aerial = aerialImageryFor("nqn")!;
+const aerialOpacity: ExpressionSpecification = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  aerial.minZoom,
+  0,
+  aerial.fullOpacityZoom,
+  1,
+];
 /** The "Mapa" base, under the mask: a plain land colour and the relief shaded on it. */
 export const BASEMAP_LAND_LAYER_ID = "basemap-land";
 export const BASEMAP_LAYER_ID = "basemap";
@@ -315,18 +329,39 @@ export const BASEMAP_LAND_COLOR = "#e8e9e4";
  */
 export const BASE_REVEAL = [
   [IMAGERY_LAYER_ID, "raster-opacity", 1],
+  [AERIAL_IMAGERY_ID, "raster-opacity", aerialOpacity],
   [BASEMAP_LAND_LAYER_ID, "background-opacity", 1],
   [BASEMAP_LAYER_ID, "hillshade-exaggeration", 0.5],
 ] as const;
 /** Layers that show only on their base. */
 export const BASE_LAYERS = [
   [IMAGERY_LAYER_ID, "satellite"],
+  [AERIAL_IMAGERY_ID, "satellite"],
   [BASEMAP_LAND_LAYER_ID, "map"],
   [BASEMAP_LAYER_ID, "map"],
 ] as const;
 export const BACKGROUND_LAYER_ID = "background";
 /** Halo under the selected river, stream or reach, drawn below the flow-class lines. */
 export const SELECTED_LAYER_ID = "reaches-selected";
+export const HYDRORIVERS_HIDE_ZOOM = 16;
+
+/** The nqn reaches are HydroRIVERS. The separate IGN detail and lake layers stay visible. */
+export function reachLineOpacity(
+  region: RegionId,
+  opacity: number,
+): number | ExpressionSpecification {
+  return region === "nqn"
+    ? [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        14,
+        opacity,
+        HYDRORIVERS_HIDE_ZOOM,
+        0,
+      ]
+    : opacity;
+}
 
 /**
  * Tile features carry the reach id as feature id, the river slug as `river` and the
@@ -486,6 +521,8 @@ export interface StyleOptions {
   origin: string;
   imageryUrl?: string;
   imageryAttribution?: string;
+  /** Localized description linked to the IGN service, alongside the verbatim credit. */
+  aerialAttribution?: string;
   /** Which base is shown under the mask (the other stays loaded, hidden). */
   baseLayer: BaseLayer;
   /** HTML for the rivers source credit (HydroSHEDS, GIRES). */
@@ -506,6 +543,12 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
   const tiles = tilePaths(o.region);
   const opacities = maskLayerOpacities(o.visibleLand, MASK_LEVEL_COUNT);
   const colors = RIVER_COLORS[o.baseLayer];
+  const aerial = aerialImageryFor(o.region);
+  // Keep a complete base under transparent or unavailable photos even without a custom URL.
+  const imageryUrl = o.imageryUrl || (aerial ? EOX_TILE_URL : undefined);
+  const imageryAttribution =
+    o.imageryAttribution ||
+    (aerial && imageryUrl === EOX_TILE_URL ? EOX_CREDIT : "");
 
   const layers: LayerSpecification[] = [
     {
@@ -540,7 +583,7 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
       },
     },
   );
-  if (o.imageryUrl) {
+  if (imageryUrl) {
     layers.push({
       id: IMAGERY_LAYER_ID,
       type: "raster",
@@ -550,6 +593,17 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
       // outside the basin never shows on first load or after a locale switch.
       // No cross-fade between zoom levels: fading draws parent and child tiles
       // together on every frame of a zoom (perf:zoom, 4x CPU throttle).
+      paint: { "raster-opacity": 0, "raster-fade-duration": 0 },
+    });
+  }
+  if (aerial) {
+    layers.push({
+      id: AERIAL_IMAGERY_ID,
+      type: "raster",
+      source: AERIAL_IMAGERY_ID,
+      minzoom: aerial.minZoom,
+      // MapView enables the photos after the base map's first load.
+      layout: { visibility: "none" },
       paint: { "raster-opacity": 0, "raster-fade-duration": 0 },
     });
   }
@@ -719,7 +773,7 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
     layout: { "line-cap": "round", "line-join": "round" },
     paint: {
       "line-color": colors.selected,
-      "line-opacity": 0.9,
+      "line-opacity": reachLineOpacity(o.region, 0.9),
       "line-width": reachWidth(1, 5),
       "line-blur": 1,
     },
@@ -733,7 +787,7 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
     layout: { "line-cap": "round", "line-join": "round" },
     paint: {
       "line-color": colors.detail,
-      "line-opacity": 0.85,
+      "line-opacity": reachLineOpacity(o.region, 0.85),
       "line-width": reachWidth(FLOW_STYLE.unknown.widthScale),
     },
   });
@@ -746,6 +800,7 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
     layout: { "line-cap": "butt", "line-join": "round" },
     paint: {
       "line-color": colors.unknown,
+      "line-opacity": reachLineOpacity(o.region, 1),
       "line-width": reachWidth(FLOW_STYLE.unknown.widthScale),
       "line-dasharray": FILL_DASH,
     },
@@ -762,6 +817,7 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
       layout: { "line-cap": dash ? "butt" : "round", "line-join": "round" },
       paint: {
         "line-color": colors[c],
+        "line-opacity": reachLineOpacity(o.region, 1),
         "line-width": reachWidth(widthScale),
         ...(dash ? { "line-dasharray": dash } : {}),
       },
@@ -838,15 +894,32 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
         bounds: [xmin, ymin, xmax, ymax],
         attribution: `<a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a>: ${BASEMAP_CREDIT}`,
       },
-      ...(o.imageryUrl
+      ...(imageryUrl
         ? {
             imagery: {
               type: "raster",
-              tiles: [o.imageryUrl],
+              tiles: [imageryUrl],
               tileSize: 256,
               maxzoom: IMAGERY_MAXZOOM,
               bounds: [xmin, ymin, xmax, ymax],
-              attribution: o.imageryAttribution ?? "",
+              attribution: imageryAttribution,
+            },
+          }
+        : {}),
+      ...(aerial
+        ? {
+            [AERIAL_IMAGERY_ID]: {
+              type: "raster",
+              tiles: [
+                `${AERIAL_IMAGERY_ID}://${process.env.NEXT_PUBLIC_IGN_IMAGERY_TILE_URL || aerial.url}`,
+              ],
+              tileSize: 256,
+              minzoom: aerial.minZoom,
+              maxzoom: aerial.maxTileZoom,
+              bounds: [xmin, ymin, xmax, ymax],
+              attribution: [o.aerialAttribution, aerial.attribution]
+                .filter(Boolean)
+                .join(" · "),
             },
           }
         : {}),

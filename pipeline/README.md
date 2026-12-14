@@ -441,6 +441,26 @@ All thresholds are in the config.
   `report.only.json`, leaving `public/` alone. Heavy limits: DuckDB 2 GB, 2 threads; the full `nqn` run takes
   about 10 s.
 
+### Check IGN aerial coverage for Río Negro flow sections
+
+Use the versioned public flow directory that supplies the app, or a local copy of the same files.
+The script uses the I1.1 midpoint results in `data/work/nqn/i1-2/sections.csv` to select z10
+positives and their immediate neighbours. It reads each selected section's published stations
+and checks every course pixel at WMTS z16. The pilot found an edge on `negro-024` that is
+opaque at z15 and partially transparent at z16. A mixed tile qualifies only where the course itself
+is opaque. The scan starts with Limay and shares the remaining request budget across the other rivers.
+
+```sh
+uv run --project pipeline/py --frozen python scripts/ign_imagery_coverage.py \
+  https://rionegrobasinexplorer.vercel.app/flow/nqn/da2330948575
+```
+
+The script uses Pillow from the existing flow-water environment. It makes up to two requests at
+once and caps the run at 1,500 requests. Reserve any earlier probe requests with
+`--prior-requests`. It stops on HTTP 403, HTTP 429 or three request or decoding errors. The
+generated allowlist is `regions/nqn/imagery-coverage.json`. The per-section report
+and same-day tile cache stay in `data/work/nqn/i1-2/`. Unverified sections keep the lower flow cap.
+
 ### `npm run pipeline:flow-water -- --region <id> [--only <ids>] [--rivers <slugs>] [--force] [--reselect]`
 
 F2 (`nqn` only for now): an offline Python step that derives, per flow section, a multi-branch channel network

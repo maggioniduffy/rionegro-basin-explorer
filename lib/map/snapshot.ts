@@ -1,4 +1,34 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
+import type { RegionId } from "@/regions";
+import { AERIAL_IMAGERY_ID, aerialImageryFor } from "./config";
+
+function aerialCanRender(map: MapLibreMap, region: RegionId): boolean {
+  const aerial = aerialImageryFor(region);
+  return (
+    !!aerial &&
+    !!map.getLayer(AERIAL_IMAGERY_ID) &&
+    map.getLayoutProperty(AERIAL_IMAGERY_ID, "visibility") !== "none" &&
+    map.getZoom() >= aerial.minZoom
+  );
+}
+
+/** The source-specific description also distinguishes the photos from IGN vector data. */
+export function snapshotAttribution(
+  shown: string,
+  region: RegionId,
+  aerialVisible: boolean,
+  description: string,
+) {
+  const aerial = aerialImageryFor(region);
+  if (!aerialVisible || !aerial) return shown;
+  return [
+    shown,
+    shown.includes(description) ? "" : description,
+    shown.includes(aerial.attribution) ? "" : aerial.attribution,
+  ]
+    .filter(Boolean)
+    .join(" | ");
+}
 
 /** "rio-negro-basin-2026-10-02.png", from the local date. */
 export function snapshotFileName(date: Date): string {
@@ -31,7 +61,11 @@ export function wrapText(
  * The map's pixels, read during a render: the WebGL drawing buffer is only valid
  * until the frame is presented, so it is copied from the "render" event.
  */
-function captureCanvas(map: MapLibreMap): Promise<HTMLCanvasElement> {
+function captureCanvas(
+  map: MapLibreMap,
+  region: RegionId,
+  aerialDescription: string,
+): Promise<{ canvas: HTMLCanvasElement; attribution: string }> {
   return new Promise((resolve) => {
     map.once("render", () => {
       const src = map.getCanvas();
@@ -39,7 +73,20 @@ function captureCanvas(map: MapLibreMap): Promise<HTMLCanvasElement> {
       copy.width = src.width;
       copy.height = src.height;
       copy.getContext("2d")?.drawImage(src, 0, 0);
-      resolve(copy);
+      const shown =
+        map
+          .getContainer()
+          .querySelector(".maplibregl-ctrl-attrib-inner")
+          ?.textContent?.trim() ?? "";
+      resolve({
+        canvas: copy,
+        attribution: snapshotAttribution(
+          shown,
+          region,
+          aerialCanRender(map, region),
+          aerialDescription,
+        ),
+      });
     });
     map.triggerRepaint();
   });
@@ -51,10 +98,20 @@ function captureCanvas(map: MapLibreMap): Promise<HTMLCanvasElement> {
  */
 export async function renderSnapshot(
   map: MapLibreMap,
-  o: { attribution: string; background: string; foreground: string },
+  o: {
+    region: RegionId;
+    aerialDescription: string;
+    background: string;
+    foreground: string;
+  },
 ): Promise<Blob> {
-  if (!map.loaded()) await map.once("idle");
-  const shot = await captureCanvas(map);
+  // The optional photos can still be loading. Capture the visible EOX fallback in that case.
+  if (!map.loaded() && !aerialCanRender(map, o.region)) await map.once("idle");
+  const { canvas: shot, attribution } = await captureCanvas(
+    map,
+    o.region,
+    o.aerialDescription,
+  );
   const scale = shot.width / map.getCanvas().clientWidth || 1;
   const fontPx = 12 * scale;
   const pad = 8 * scale;
@@ -66,7 +123,7 @@ export async function renderSnapshot(
   const font = `${fontPx}px system-ui, sans-serif`;
   ctx.font = font;
   const lines = wrapText(
-    o.attribution,
+    attribution,
     shot.width - 2 * pad,
     (s) => ctx.measureText(s).width,
   );

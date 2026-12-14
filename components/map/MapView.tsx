@@ -11,9 +11,10 @@ import {
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import {
-  MAP_MAXZOOM,
+  AERIAL_IMAGERY_ID,
   MASK_LEVEL_COUNT,
   mapConfigFor,
+  mapMaxZoom,
   toLngLatBounds,
 } from "@/lib/map/config";
 import { maskLayerOpacities } from "@/lib/map/mask";
@@ -26,6 +27,7 @@ import {
   ENDO_MASK_LAYER_IDS,
   endoMaskOpacities,
   FLOW_CLASSES,
+  HYDRORIVERS_HIDE_ZOOM,
   IGN_DETAIL_LAYER_ID,
   IGN_LAKE_FILL_LAYER_ID,
   IGN_LAKE_LINE_LAYER_ID,
@@ -64,6 +66,7 @@ import {
   THEME_COLORS,
   reachFeatureSelection,
   reachOrder,
+  reachLineOpacity,
 } from "@/lib/map/style";
 import {
   EffluentController,
@@ -75,12 +78,14 @@ import {
 } from "@/components/effluent/EffluentHoverCard";
 import { FlowController } from "@/components/flow/FlowController";
 import { useRegion } from "@/components/RegionProvider";
-import { peekFlowIndex } from "@/lib/flow/data";
+import { flowPaths, peekFlowIndex } from "@/lib/flow/data";
+import { flowMaxZoom } from "@/lib/flow/imagery";
 import { netReachIds } from "@/lib/effluent/overlay";
 import { nearestSection, riverHasFlow } from "@/lib/flow/pick";
 import { useAdoptSavedBaseLayer } from "@/lib/use-saved-base-layer";
 import { initMaplibre } from "@/lib/map/init";
 import {
+  clampCameraHashZoom,
   keepCameraHash,
   openedWithCameraHash,
   restoreCameraHash,
@@ -89,7 +94,8 @@ import { setMainMap } from "@/lib/map/main-map";
 import { MapToolbar } from "./MapToolbar";
 import { SHEET_PEEK_PX, sheetHeights } from "@/lib/sheet";
 import { useMapStore } from "@/lib/store";
-import type { Selection } from "@/lib/url-state";
+import { parseFlow, type Selection } from "@/lib/url-state";
+import type { RegionId } from "@/regions";
 
 const escapeHtml = (s: string) =>
   s.replace(
@@ -154,7 +160,12 @@ type Hit =
  * it, preferring the largest river; then IGN streams and lakes; otherwise, in the
  * sub-basin view, the sub-basin; otherwise null.
  */
-function hitAt(map: MapLibreMap, x: number, y: number): Hit | null {
+function hitAt(
+  map: MapLibreMap,
+  region: RegionId,
+  x: number,
+  y: number,
+): Hit | null {
   // Hidden land behaves like the empty map around the basin.
   if (
     map.queryRenderedFeatures([x, y], { layers: [SUBBASIN_HIDE_LAYER_ID] })
@@ -165,7 +176,10 @@ function hitAt(map: MapLibreMap, x: number, y: number): Hit | null {
   if (locality) return { type: "picked", picked: locality };
   const dam = hitFeature(map, x, y, [DAM_LAYER_ID, DAM_WALL_LAYER_ID]);
   if (dam) return { type: "picked", picked: dam };
-  const reach = hitReach(map, x, y);
+  const reach =
+    region === "nqn" && map.getZoom() >= HYDRORIVERS_HIDE_ZOOM
+      ? null
+      : hitReach(map, x, y);
   if (reach) return reach;
   const feature = hitFeature(map, x, y, [
     IGN_DETAIL_LAYER_ID,
@@ -311,7 +325,12 @@ function hitReach(map: MapLibreMap, x: number, y: number): Hit | null {
 type State = ReturnType<typeof useMapStore.getState>;
 
 /** Push store state into an already-loaded map. */
-function applyState(map: MapLibreMap, s: State, prev?: State) {
+function applyState(
+  map: MapLibreMap,
+  region: RegionId,
+  s: State,
+  prev?: State,
+) {
   if (!prev || s.baseLayer !== prev.baseLayer) {
     // Only the chosen base's layers show.
     for (const [id, base] of BASE_LAYERS)
@@ -415,7 +434,7 @@ function applyState(map: MapLibreMap, s: State, prev?: State) {
       map.setPaintProperty(
         id,
         "line-opacity",
-        dimOn ? FLOW_DIMMED_REACH_OPACITY : opacity,
+        reachLineOpacity(region, dimOn ? FLOW_DIMMED_REACH_OPACITY : opacity),
       );
     map.setLayoutProperty(
       SELECTED_LAYER_ID,
@@ -464,7 +483,14 @@ export default function MapView() {
     restoreCameraHash();
     openedWithCameraHash(); // record the URL camera before the map starts rewriting it
     const initial = useMapStore.getState();
+    const initialSection = flowPaths(region)
+      ? parseFlow(new URLSearchParams(window.location.search)).section
+      : null;
     const mapConfig = mapConfigFor(region);
+    const initialMaxZoom = initialSection
+      ? flowMaxZoom(region, initialSection)
+      : mapMaxZoom(region);
+    clampCameraHashZoom(mapConfig.minzoom, initialMaxZoom);
     const link = (href: string, text: string) =>
       `<a href="${href}" target="_blank" rel="noopener">${escapeHtml(text)}</a>`;
 
@@ -477,6 +503,10 @@ export default function MapView() {
           origin: window.location.origin,
           imageryUrl: process.env.NEXT_PUBLIC_IMAGERY_TILE_URL || undefined,
           imageryAttribution: process.env.NEXT_PUBLIC_IMAGERY_ATTRIBUTION,
+          aerialAttribution: link(
+            "https://www.ign.gob.ar/NuestrasActividades/InformacionGeoespacial/ServiciosOGC",
+            t("attribution.ignAerial"),
+          ),
           baseLayer: initial.baseLayer,
           dataAttribution: [
             link("https://www.hydrosheds.org", t("attribution.hydrosheds")),
@@ -508,7 +538,7 @@ export default function MapView() {
         fitBoundsOptions: { padding: fitPadding() },
         maxBounds: toLngLatBounds(mapConfig.bounds),
         minZoom: mapConfig.minzoom,
-        maxZoom: MAP_MAXZOOM,
+        maxZoom: initialMaxZoom,
         renderWorldCopies: false,
         dragRotate: false,
         pitchWithRotate: false,
@@ -552,7 +582,10 @@ export default function MapView() {
     map.on("movestart", () => setIdle(false));
     map.on("dataloading", () => setIdle(false));
     map.on("idle", () => setIdle(true));
-    map.on("error", (e) => console.error(e.error));
+    map.on("error", (e) => {
+      if (!("sourceId" in e) || e.sourceId !== AERIAL_IMAGERY_ID)
+        console.error(e.error);
+    });
 
     // Reveal the base maps only once the mask can cover them.
     const revealImagery = () => {
@@ -586,7 +619,7 @@ export default function MapView() {
         if (id !== null) store.moveOutfall(id);
         return;
       }
-      const hit = hitAt(map, e.point.x, e.point.y);
+      const hit = hitAt(map, region, e.point.x, e.point.y);
       const click: [number, number] = [e.lngLat.lng, e.lngLat.lat];
       // In flow mode a river with flow sections replaces the section, nearest the click.
       // Switch before selecting: select() keeps flow for the section's own river, so flow
@@ -618,7 +651,7 @@ export default function MapView() {
     });
     const onHover = (e: MapMouseEvent) => {
       if (!loaded) return;
-      const hit = hitAt(map, e.point.x, e.point.y);
+      const hit = hitAt(map, region, e.point.x, e.point.y);
       map.getCanvas().style.cursor = hit ? "pointer" : "";
       if (hit?.type === "picked" && hit.picked.kind === "locality") {
         nameTip
@@ -643,7 +676,7 @@ export default function MapView() {
     map.on("load", () => {
       loaded = true;
       const s = useMapStore.getState();
-      applyState(map, s);
+      applyState(map, region, s);
       if (s.focus && !s.flowSection) fitTo(s.focus.bbox);
       setFlowMap(map);
     });
@@ -668,7 +701,7 @@ export default function MapView() {
       )
         return;
       setIdle(false);
-      applyState(map, s, prev);
+      applyState(map, region, s, prev);
     });
 
     return () => {

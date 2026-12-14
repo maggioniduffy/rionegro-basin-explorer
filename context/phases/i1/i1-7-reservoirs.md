@@ -27,3 +27,5 @@
   - Acceptance: `npm run check`; one test for the group lookup (a section that maps to its group net, and one that
     doesn't). The report shows the El Chocón polygon IoU against HydroLAKES 981 over the whole lake, and no straight
     AOI edge in open water (QA: the polygon touches the grid border only on land). Owner browser pass.
+
+**Done (2026-12-14):** run 49363325151 published the five lake nets (version `da2330948575`); owner browser pass: "all look good".

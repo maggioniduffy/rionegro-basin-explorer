@@ -1,13 +1,9 @@
 "use client";
 
-import type { Map as MapLibreMap } from "maplibre-gl";
+import type { Map as MapLibreMap, MapMovementEvent } from "maplibre-gl";
 import { useEffect, useRef } from "react";
 import { useRegion } from "@/components/RegionProvider";
-import {
-  FLOW_MAXZOOM,
-  FLOW_MIN_ZOOM,
-  RESERVOIR_FLOW_MIN_ZOOM,
-} from "@/lib/flow/config";
+import { FLOW_MIN_ZOOM, RESERVOIR_FLOW_MIN_ZOOM } from "@/lib/flow/config";
 import {
   flowPaths,
   loadFlowIndex,
@@ -19,6 +15,7 @@ import {
   peekSection,
 } from "@/lib/flow/data";
 import { buildTrack, lngLatToMercator, type Track } from "@/lib/flow/geometry";
+import { flowMaxZoom } from "@/lib/flow/imagery";
 import {
   createFlowLayer,
   FLOW_BEFORE_ID,
@@ -28,7 +25,7 @@ import {
 import type { FlowNetPub } from "@/lib/flow/net-pub-schema";
 import { distanceToTrackM, findSection } from "@/lib/flow/pick";
 import type { FlowSection } from "@/lib/flow/schema";
-import { MAP_MAXZOOM } from "@/lib/map/config";
+import { mapMaxZoom } from "@/lib/map/config";
 import { useMapStore } from "@/lib/store";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 
@@ -79,6 +76,7 @@ export function FlowController({
 
     let current: {
       section: FlowSection;
+      center: [number, number];
       groupNet: FlowNetPub | null;
       groupMembers: readonly string[];
     } | null = null;
@@ -87,7 +85,7 @@ export function FlowController({
     // Latest request wins; a slow load of an earlier section is dropped.
     let token = 0;
     let panToken = 0;
-    let fitting = false;
+    let cameraFrame = 0;
     const tracks = new Map<string, Track>();
     const trackOf = (section: FlowSection) => {
       let t = tracks.get(section.id);
@@ -98,14 +96,46 @@ export function FlowController({
       return t;
     };
 
-    const fitCurrent = () => {
-      if (!current) return;
-      useMapStore.setState({ flowFitPending: false });
-      fitting = true;
-      map.fitBounds(current.groupNet?.bbox ?? current.section.bbox, {
-        padding: paddingRef.current(),
-        maxZoom: FLOW_MAXZOOM,
-        duration: 800,
+    const scheduleCamera = () => {
+      if (cameraFrame) return;
+      cameraFrame = requestAnimationFrame(() => {
+        cameraFrame = 0;
+        if (map.isMoving()) return;
+        const { flowSection, flowFitPending } = useMapStore.getState();
+        if (flowSection && current?.section.id !== flowSection) return;
+        const cap = flowSection
+          ? flowMaxZoom(region, flowSection)
+          : mapMaxZoom(region);
+        const mustZoomOut = map.getZoom() > cap + 1e-6;
+        // Setting MapLibre's max zoom above the current camera is safe. Lowering it
+        // further would jump the camera, so first ease it down and install the cap at rest.
+        if (!mustZoomOut && map.getMaxZoom() !== cap) map.setMaxZoom(cap);
+        if (flowFitPending && current) {
+          useMapStore.setState({ flowFitPending: false });
+          const padding = paddingRef.current();
+          if (mustZoomOut) {
+            map.easeTo(
+              {
+                center: current.center,
+                offset: [
+                  (padding.left - padding.right) / 2,
+                  (padding.top - padding.bottom) / 2,
+                ],
+                zoom: cap,
+                duration: 800,
+              },
+              { flowCamera: true },
+            );
+          } else {
+            map.fitBounds(
+              current.groupNet?.bbox ?? current.section.bbox,
+              { padding, maxZoom: cap, duration: 800 },
+              { flowCamera: true },
+            );
+          }
+        } else if (mustZoomOut) {
+          map.easeTo({ zoom: cap, duration: 450 }, { flowCamera: true });
+        }
       });
     };
 
@@ -114,14 +144,14 @@ export function FlowController({
       if (!id) {
         current = null;
         controller.setSection(null);
-        map.setMaxZoom(MAP_MAXZOOM);
+        scheduleCamera();
         return;
       }
-      map.setMaxZoom(FLOW_MAXZOOM);
       const index = await loadFlowIndex(region);
       if (mine !== token) return;
       // An id the index doesn't know, or one that can't be shown, is dropped (URL included).
-      if (!index || !findSection(index, id)?.section.flowable) {
+      const entry = index && findSection(index, id)?.section;
+      if (!entry?.flowable) {
         useMapStore.getState().exitFlow();
         return;
       }
@@ -141,17 +171,17 @@ export function FlowController({
         useMapStore.getState().exitFlow();
         return;
       }
-      const previousMinZoom = minZoom();
       const groupNet = netId !== id ? net : null;
       const keepParticles = groupNet && groupNet === current?.groupNet;
       current = {
         section,
+        center: entry.mid,
         groupNet,
         groupMembers: groupNet ? (manifest.groups?.[groupNet.id] ?? []) : [],
       };
       if (!keepParticles) controller.setSection(section, net, minZoom());
-      if (useMapStore.getState().flowFitPending) fitCurrent();
-      if (minZoom() !== previousMinZoom) onZoom();
+      scheduleCamera();
+      onZoom();
       // The neighbours are what a pan can switch to; have them ready.
       for (const n of [section.prev, section.next]) {
         if (!n) continue;
@@ -161,14 +191,13 @@ export function FlowController({
       }
     };
 
-    const onMoveEnd = () => {
+    const onMoveEnd = (event: MapMovementEvent) => {
       const pan = ++panToken;
-      if (fitting) {
-        fitting = false;
+      scheduleCamera();
+      if ("flowCamera" in event || !current || map.getZoom() < minZoom())
         return;
-      }
-      if (!current || map.getZoom() < minZoom()) return;
       const { section, groupMembers } = current;
+      if (useMapStore.getState().flowSection !== section.id) return;
       const sectionRequest = token;
       const { lng, lat } = map.getCenter();
       const [mx, my] = lngLatToMercator(lng, lat);
@@ -200,26 +229,19 @@ export function FlowController({
         if (best !== section)
           useMapStore.getState().enterFlow(best.id, { fit: false });
       };
-      if (!groupMembers.length) {
-        select(step(section, flowableNeighbors(section)));
-        return;
-      }
-      if (useMapStore.getState().flowSection !== section.id) return;
-
-      // Walk the group without changing the store until the closest step is known.
-      const walkGroup = async () => {
+      // In a lake group, keep walking until the closest member or exit is known.
+      // Other sections take one step. A slow neighbour load must not lose the pan.
+      const followPan = async () => {
         let best = section;
         for (;;) {
           const neighbors = flowableNeighbors(best);
-          const missing = neighbors.filter(
-            (id) => groupMembers.includes(id) && !peekSection(region, id),
-          );
+          const missing = neighbors.filter((id) => !peekSection(region, id));
           if (missing.length) {
             await Promise.all(missing.map((id) => loadSection(region, id)));
             if (
               pan !== panToken ||
               sectionRequest !== token ||
-              fitting ||
+              map.isMoving() ||
               map.getZoom() < minZoom()
             )
               return;
@@ -234,7 +256,7 @@ export function FlowController({
           best = next;
         }
       };
-      void walkGroup();
+      void followPan();
     };
     map.on("moveend", onMoveEnd);
 
@@ -280,7 +302,7 @@ export function FlowController({
           s.flowFitPending &&
           !prev.flowFitPending
         )
-          fitCurrent();
+          scheduleCamera();
         return;
       }
       if (!prev.flowSection && s.flowSection) enter();
@@ -295,6 +317,8 @@ export function FlowController({
     return () => {
       controllerRef.current = null;
       token++;
+      panToken++;
+      cancelAnimationFrame(cameraFrame);
       unsubscribe();
       window.removeEventListener("keydown", onKey);
       map.off("moveend", onMoveEnd);
@@ -302,7 +326,7 @@ export function FlowController({
       useMapStore.getState().setFlowZoomedOut(false);
       try {
         if (map.getLayer(FLOW_LAYER_ID)) map.removeLayer(FLOW_LAYER_ID);
-        map.setMaxZoom(MAP_MAXZOOM);
+        map.setMaxZoom(mapMaxZoom(region));
       } catch {
         // The map was already removed.
       }

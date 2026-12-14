@@ -19,19 +19,19 @@ verdicts agree and all networks have zero cycles. The small Limay 003 arc has a 
 tip around 67 m from the nearest distinct skeleton segment, with dry pixels between them.
 It remains disconnected.
 
-## I1.6 published tiles and flow in the build (2026-12-14)
+## I1.2–I1.4 Aerial imagery and closer zoom (2026-12-14)
 
-PR #12 introduced versioned R2 rewrites. PR #13 disabled Vercel CDN caching for
-them after a cached first PMTiles `206` was returned for every range. Vercel
-does not document serving byte ranges from a cached external rewrite. I1.6
-packages the current, hash-verified tile and flow files as static assets before
-`next build` and reuses them from `.next/cache` on subsequent builds.
+The Río Negro basin map layers the public IGN `mosaicos_vuelos` orthomosaics above
+EOxCloudless. The photos fade in from z13 to z14 and stop requesting new levels at
+WMTS z18, near the sharpness limit in the I1.1 samples. The main map goes to z15.
+Flow goes to z17 only on sections with opaque photos along their published course.
+Other sections keep the z14.5 flow limit, including uncovered members of a shared
+lake net. The camera eases back within the new limit when a gesture ends or the
+user steps to an uncovered section.
 
-Existing and older URLs still reach the origin when there is no matching static
-file. The same header rule matches both paths, so it keeps the one-year immutable
-browser policy and `Vercel-CDN-Cache-Control: no-store`. The Preview gate checks
-whether Vercel serves the packaged static ranges from the CDN under that rule.
-It does: the owner confirmed correct ranges and `HIT` on repeats (2026-12-14).
+HydroRIVERS lines fade between z14 and z16 in Río Negro. IGN detail lines,
+lake shores and the published flow channels stay visible. Córdoba keeps its z13
+map and z14.5 flow limits. The tile service provides no acquisition dates.
 
 ## I1.T course tails and reservoir crossings (2026-12-14)
 

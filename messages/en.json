@@ -92,6 +92,7 @@
       "gires": "GIRES v1.0 (Messager et al., 2021)",
       "hydrolakes": "HydroLAKES (Messager et al., 2016)",
       "ign": "FUENTE: Instituto Geográfico Nacional de la República Argentina",
+      "ignAerial": "Aerial photos: IGN, dates not given by the service",
       "osm": "© OpenStreetMap contributors"
     },
     "maplibre": {
@@ -347,6 +348,7 @@
     "regulation": "Degree of regulation",
     "speedNote": "Particle colour shows relative, illustrative speed. No source measures velocity, so it is not km/h or m/s: it is faster mid-channel and where the channel narrows, assuming constant depth.",
     "imagery": "Imagery: Sentinel-2 cloudless, 10 m. It looks soft at this zoom.",
+    "imageryAerial": "Aerial photos: IGN, dates not given by the service.",
     "notes": "Section notes",
     "controls": {
       "label": "Flow controls",
@@ -405,6 +407,10 @@
         "usedFor": "Names of rivers, streams, lakes and dams; perennial streams that HydroRIVERS lacks; extra lakes; dam positions.",
         "terms": "IGN does not take part in, sponsor or endorse this application. Data derived from IGN layers is shared free of charge.",
         "usedForCba": "Outside the province of Córdoba: watercourses and their names, lakes and reservoirs; dam positions; alternative names for search."
+      },
+      "ignAerial": {
+        "usedFor": "Aerial photos: IGN, dates not given by the service.",
+        "terms": "IGN’s general download terms require source credit, preservation of any original metadata and free sharing. Commercial use is limited to derived works. IGN does not participate in, sponsor or endorse this application."
       },
       "aprhi": {
         "usedFor": "Inside the province of Córdoba: watercourses and their names, lakes, reservoirs, and the outlines of basins, sub-basins and water management units.",
