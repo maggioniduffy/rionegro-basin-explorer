@@ -5,8 +5,9 @@
 ## Recurring cost flags
 
 - R2: $0 at about 30 MB. The risk is more than 10M Class B reads per month while uncached (until I1.6).
-- I1.6: a Route Handler approach adds function invocations and Active CPU per range; to flag once chosen. No custom
-  domain (owner, 2026-10-19).
+- I1.6: new content versions add origin GETs and build time on a cold cache.
+  Packaged static files use Vercel delivery and transfer. Missing files and older
+  versions still go through the origin rewrite. No custom domain (owner, 2026-10-19).
 - Actions: $0 while the repo is public. **If it goes private**: 2,000 min/month and 2-CPU runners.
 - Imagery provider: must have no tier that bills with traffic (I1.0).
 

@@ -19,6 +19,19 @@ verdicts agree and all networks have zero cycles. The small Limay 003 arc has a 
 tip around 67 m from the nearest distinct skeleton segment, with dry pixels between them.
 It remains disconnected.
 
+## I1.6 published tiles and flow in the build (2026-12-14)
+
+PR #12 introduced versioned R2 rewrites. PR #13 disabled Vercel CDN caching for
+them after a cached first PMTiles `206` was returned for every range. Vercel
+does not document serving byte ranges from a cached external rewrite. I1.6
+packages the current, hash-verified tile and flow files as static assets before
+`next build` and reuses them from `.next/cache` on subsequent builds.
+
+Existing and older URLs still reach the origin when there is no matching static
+file. The same header rule matches both paths, so it keeps the one-year immutable
+browser policy and `Vercel-CDN-Cache-Control: no-store`. The Preview gate checks
+whether Vercel serves the packaged static ranges from the CDN under that rule.
+
 ## I1.T course tails and reservoir crossings (2026-12-14)
 
 WP-T4d (`f3.5.0`) moves dangling channel tips onto the closest point to a course end within the

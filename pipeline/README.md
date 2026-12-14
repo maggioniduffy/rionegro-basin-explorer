@@ -619,6 +619,11 @@ minPathRatio}` (150, 0.95, 0.1, 0.5; provisional).
   `R2_SECRET_ACCESS_KEY`, and `R2_CONTENT_BUCKET`; see `.env.example`. Do not put credentials in a
   `NEXT_PUBLIC_` variable. **`content:pull` replaces** the local `public/<kind>/<region>/` directory (it is
   emptied first), so local uncommitted tile or flow output there is lost.
+- With `CONTENT_ORIGIN` set, `npm run build` stages the manifest's hash-verified
+  files under `public/<kind>/<region>/<version>/` and reuses completed sets from
+  `.next/cache/published-content/`. The build reads published URLs without R2
+  credentials. Origin rewrites serve files missing from the build. Pipeline
+  output lives directly under `public/<kind>/<region>/`.
 - `.github/workflows/flow-water.yml` is dispatch-only. It expands the same `--only` / `--rivers` selection
   as the Python command, processes chunks in up to four jobs, and uses private `basin-pipeline` to resume
   scene locks and output. Its publish job runs the net gate, uploads the new flow version, and opens a PR
