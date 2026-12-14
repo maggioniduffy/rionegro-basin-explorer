@@ -1,0 +1,38 @@
+/* The assumptions panel uses θ. Keep the Greek subset available without preloading it. */
+@font-face {
+  font-family: JetBrainsMonoGreek;
+  src: url("./jetbrains-mono/JetBrainsMono-Greek.woff2") format("woff2");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+
+/* Preserve the fallback metrics previously generated from Next's Google font data. */
+@font-face {
+  font-family: InstrumentSansFallback;
+  src: local("Arial");
+  ascent-override: 94.42%;
+  descent-override: 24.33%;
+  line-gap-override: 0%;
+  size-adjust: 102.74%;
+}
+
+@font-face {
+  font-family: JetBrainsMonoFallback;
+  src: local("Arial");
+  ascent-override: 75.79%;
+  descent-override: 22.29%;
+  line-gap-override: 0%;
+  size-adjust: 134.59%;
+}
+
+@font-face {
+  font-family: InstrumentSerifFallback;
+  src: local("Times New Roman");
+  ascent-override: 117.94%;
+  descent-override: 36.93%;
+  line-gap-override: 0%;
+  size-adjust: 83.94%;
+}

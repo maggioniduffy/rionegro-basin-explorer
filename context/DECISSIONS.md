@@ -4,6 +4,17 @@ Dated decisions made while working through [PLAN.md](PLAN.md), with the figures 
 behind them. When a choice revises an earlier one, the entry that changes it says so.
 The standing architecture decisions stay in PLAN.md; data licenses are in `pipeline/SOURCES.md`.
 
+## Self-hosted application fonts (2026-12-14)
+
+WP-FONTS serves Instrument Sans, JetBrains Mono and Instrument Serif from
+checked-in WOFF2 files so builds work independently of the Google Fonts API.
+The root layout retains the existing font variables and swaps in preloaded
+Latin faces for the same weights. JetBrains Mono's Greek subset loads on
+demand and covers θ in the effluent model assumptions. The fallback faces
+retain the system fonts and metric overrides previously emitted by Next.
+See [Application fonts](../pipeline/SOURCES.md#application-fonts-2026-12-14)
+for the exact files and licences.
+
 ## I1.T geometric course ends (2026-12-14)
 
 WP-T4c lets the publish gate enter or leave a directed branch at its closest point to a course

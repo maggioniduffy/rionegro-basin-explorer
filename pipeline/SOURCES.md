@@ -588,3 +588,26 @@ Not datasets: published values used as model defaults or ranges. Each default in
 - Effluent DO 0 mg/L at Bajo Grande ("worst case", no effluent DO data) is an **assumption**. The BOD bottle rate
   0.23 /d (Metcalf & Eddy 2003, typical at 20 °C) converts BOD₅ to ultimate CBOD inside the model; also an
   assumption for this effluent.
+
+## Application fonts (2026-12-14)
+
+The app vendors the following Google Fonts WOFF2 files byte for byte. Each
+family's source notice and SIL Open Font License 1.1 are included in its
+`app/fonts` directory. None of the source copyright notices declares a
+Reserved Font Name.
+
+- **Instrument Sans** (font version 1.000, Google Fonts v4).
+  [Latin variable WOFF2, 30,092 bytes](https://fonts.gstatic.com/s/instrumentsans/v4/pxiTypc9vsFDm051Uf6KVwgkfoSxQ0GsQv8ToedPibnr0SZe1Q.woff2).
+  [Source licence](https://github.com/google/fonts/blob/main/ofl/instrumentsans/OFL.txt).
+- **JetBrains Mono** (font version 2.211, Google Fonts v24).
+  [Latin variable WOFF2, 31,432 bytes](https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxDcwg.woff2).
+  [Greek variable WOFF2, 6,836 bytes](https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxPcwhsk.woff2).
+  [Source licence](https://github.com/google/fonts/blob/main/ofl/jetbrainsmono/OFL.txt).
+- **Instrument Serif** (font version 1.000, Google Fonts v5).
+  [Latin regular WOFF2, 15,040 bytes](https://fonts.gstatic.com/s/instrumentserif/v5/jizBRFtNs2ka5fXjeivQ4LroWlx-6zUTjnTLgNs.woff2).
+  [Source licence](https://github.com/google/fonts/blob/main/ofl/instrumentserif/OFL.txt).
+
+The three Latin files preload as before. They total 76,564 bytes, up from
+76,284 bytes across the unique Latin files returned by the previous Google
+Fonts requests. The Greek subset loads on demand for Greek text, including
+θ in the effluent model assumptions. Total font assets are 83,400 bytes.
