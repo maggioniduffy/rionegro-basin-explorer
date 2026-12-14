@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRegion } from "@/components/RegionProvider";
 import { FLOW_VERSIONS } from "@/lib/map/config";
-import type { RegionId } from "@/regions";
+import { PAUSED_FLOW_RIVERS, type RegionId } from "@/regions";
 import { z } from "zod";
 import { flowNetPubSchema, type FlowNetPub } from "./net-pub-schema";
 import {
@@ -173,16 +173,19 @@ export function loadFlowIndex(region: RegionId): Promise<FlowIndex | null> {
       .then(([raw, manifest]) => {
         const parsed = flowIndexSchema.safeParse(raw);
         if (!parsed.success) throw new Error("flow index: unexpected shape");
+        const paused = PAUSED_FLOW_RIVERS[region] ?? [];
         const merged: FlowIndex = {
           ...parsed.data,
-          rivers: parsed.data.rivers.map((r) => ({
-            ...r,
-            sections: r.sections.map((s) =>
-              !s.flowable && isSectionFlowable(s, manifest)
-                ? { ...s, flowable: true, reason: null }
-                : s,
-            ),
-          })),
+          rivers: parsed.data.rivers
+            .filter((r) => !paused.includes(r.slug))
+            .map((r) => ({
+              ...r,
+              sections: r.sections.map((s) =>
+                !s.flowable && isSectionFlowable(s, manifest)
+                  ? { ...s, flowable: true, reason: null }
+                  : s,
+              ),
+            })),
         };
         loadedIndexes.set(region, merged);
         return merged;

@@ -12,18 +12,22 @@ import {
   useFormat,
 } from "@/components/panel/parts";
 import {
+  loadFlowIndex,
   loadNet,
   loadNets,
   loadSection,
   netIdForSection,
+  peekFlowIndex,
   peekNet,
   peekSection,
 } from "@/lib/flow/data";
 import { FlowControlBar } from "./FlowControls";
 import { FlowZoomHint } from "./FlowZoomHint";
 import type { FlowNetPub } from "@/lib/flow/net-pub-schema";
+import { findSection } from "@/lib/flow/pick";
 import type { FlowIndex, FlowReason, FlowSection } from "@/lib/flow/schema";
 import { useMapStore } from "@/lib/store";
+import type { RegionId } from "@/regions";
 
 /** The most common reason a river's sections can't be shown, or null if it has none to explain. */
 function mostCommonReason(index: FlowIndex, slug: string): FlowReason | null {
@@ -63,8 +67,30 @@ export function FlowPanel({ id }: { id: string }) {
   const t = useTranslations("flow");
   const region = useRegion();
   const exitFlow = useMapStore((s) => s.exitFlow);
+  const [checkedIndex, setCheckedIndex] = useState<{
+    region: RegionId;
+    index: FlowIndex | null;
+  } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void loadFlowIndex(region).then((index) => {
+      if (alive) setCheckedIndex({ region, index });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [region]);
+  const index =
+    peekFlowIndex(region) ??
+    (checkedIndex?.region === region ? checkedIndex.index : undefined);
+  // Keep the existing detail requests if the index itself could not load.
+  const canLoadDetails =
+    index === null ||
+    (index !== undefined && findSection(index, id)?.section.flowable === true);
+
   const [loaded, setLoaded] = useState<Loaded>(null);
   useEffect(() => {
+    if (!canLoadDetails) return;
     let alive = true;
     void loadSection(region, id).then((section) => {
       if (alive) setLoaded({ id, section });
@@ -72,11 +98,13 @@ export function FlowPanel({ id }: { id: string }) {
     return () => {
       alive = false;
     };
-  }, [region, id]);
+  }, [canLoadDetails, region, id]);
   // Keep the previous section's text while the next loads (panning switches often).
-  const section =
-    peekSection(region, id) ?? (loaded?.id === id ? loaded.section : null);
-  const failed = loaded?.id === id && loaded.section === null && !section;
+  const section = canLoadDetails
+    ? (peekSection(region, id) ?? (loaded?.id === id ? loaded.section : null))
+    : null;
+  const failed =
+    canLoadDetails && loaded?.id === id && loaded.section === null && !section;
 
   // The section's published net, if any; undefined until known (no note shown meanwhile).
   const [netLoaded, setNetLoaded] = useState<{
@@ -84,6 +112,7 @@ export function FlowPanel({ id }: { id: string }) {
     net: FlowNetPub | null;
   } | null>(null);
   useEffect(() => {
+    if (!canLoadDetails) return;
     let alive = true;
     void loadNets(region)
       .then((manifest) => {
@@ -96,10 +125,13 @@ export function FlowPanel({ id }: { id: string }) {
     return () => {
       alive = false;
     };
-  }, [region, id]);
+  }, [canLoadDetails, region, id]);
   const cached = peekNet(region, id);
   const net = cached ?? (netLoaded?.id === id ? netLoaded.net : null);
   const netKnown = cached !== undefined || netLoaded?.id === id;
+
+  // The controller closes links to sections that the index does not offer.
+  if (index !== undefined && !canLoadDetails) return null;
 
   return (
     <PanelFrame
