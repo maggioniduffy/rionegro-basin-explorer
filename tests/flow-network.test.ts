@@ -7,6 +7,7 @@ import {
   createNetParticles,
   hashSeed,
   mulberry32,
+  resizeNetParticles,
   stepNetParticles,
 } from "@/lib/flow/particles";
 
@@ -163,6 +164,58 @@ function syntheticNet(inletX = 1510) {
 }
 
 describe("flow network particles", () => {
+  it("grows and shrinks the network while retaining the branch/reservoir split", () => {
+    const net = syntheticNet();
+    const rng = mulberry32(42);
+    const state = createNetParticles(net, 1000, rng);
+    stepNetParticles(state, net, 0.05, 4, rng);
+    const grown = resizeNetParticles(state, net, 2000, rng);
+    expect(grown.count).toBe(2000);
+    for (const key of [
+      "s",
+      "u",
+      "age",
+      "maxAge",
+      "v",
+      "trail",
+      "mode",
+      "x",
+      "y",
+    ] as const) {
+      expect(grown[key].slice(0, state[key].length)).toEqual(state[key]);
+    }
+    expect(grown.head).toBe(state.head);
+    expect(grown.trailClock).toBe(state.trailClock);
+    let reservoirs = 0;
+    for (let p = state.count; p < grown.count; p++) {
+      const mode = grown.mode[p]!;
+      if (mode < 0) {
+        reservoirs++;
+        expect(
+          insideReservoir(net.reservoirs[-1 - mode]!, grown.x[p]!, grown.y[p]!),
+        ).toBe(true);
+      } else {
+        expect(grown.s[p]).toBeGreaterThanOrEqual(0);
+        expect(grown.s[p]).toBeLessThan(net.tracks[mode]!.length);
+        expect(Math.abs(grown.u[p]!)).toBeLessThanOrEqual(FLOW_U_LIMIT);
+      }
+    }
+    const reservoirWeight = 1 - net.seedCum[net.tracks.length - 1]!;
+    expect(Math.abs(reservoirs / state.count - reservoirWeight)).toBeLessThan(
+      0.06,
+    );
+
+    const shrunk = resizeNetParticles(grown, net, 500, rng);
+    expect(shrunk.count).toBe(500);
+    const countReservoirs = (mode: Int16Array) =>
+      mode.filter((m) => m < 0).length;
+    expect(countReservoirs(shrunk.mode)).toBe(
+      Math.round(countReservoirs(grown.mode) / 4),
+    );
+    expect(shrunk.trail.slice(0, 2)).toEqual(grown.trail.slice(0, 2));
+    expect(shrunk.age[0]).toBe(grown.age[0]);
+  });
+
   it("hands off at a split by share (0.7 / 0.3)", () => {
     const net = syntheticNet();
     const rng = mulberry32(hashSeed("split"));

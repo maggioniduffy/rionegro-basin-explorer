@@ -120,17 +120,44 @@ describe("legacyMapPath", () => {
 });
 
 describe("flow state", () => {
+  it("round-trips fd only for an open section and omits the default", () => {
+    const qs = flowSearch(params("r=limay"), {
+      section: "limay-010",
+      speed: 2,
+      density: 4,
+    });
+    expect(qs).toBe("?r=limay&flow=limay-010&fs=2&fd=4");
+    expect(parseFlow(params(qs))).toEqual({
+      section: "limay-010",
+      speed: 2,
+      density: 4,
+    });
+    expect(parseFlow(params("flow=limay-010&fd=3")).density).toBe(1);
+    expect(parseFlow(params("fd=4")).density).toBe(1);
+    expect(
+      flowSearch(params(qs), { section: "limay-010", speed: 2, density: 1 }),
+    ).toBe("?r=limay&flow=limay-010&fs=2");
+    expect(
+      flowSearch(params(qs), { section: null, speed: 2, density: 4 }),
+    ).toBe("?r=limay");
+  });
+
   it("round-trips flow and fs and keeps the selection", () => {
     const qs = flowSearch(params("r=limay&foo=1"), {
       section: "limay-010",
       speed: 2,
+      density: 1,
     });
     expect(qs).toBe("?r=limay&foo=1&flow=limay-010&fs=2");
-    expect(parseFlow(params(qs))).toEqual({ section: "limay-010", speed: 2 });
+    expect(parseFlow(params(qs))).toEqual({
+      section: "limay-010",
+      speed: 2,
+      density: 1,
+    });
     expect(parseSelection(params(qs))).toEqual({ kind: "river", id: "limay" });
-    expect(flowSearch(params(qs), { section: "limay-010", speed: 1 })).toBe(
-      "?r=limay&foo=1&flow=limay-010",
-    );
+    expect(
+      flowSearch(params(qs), { section: "limay-010", speed: 1, density: 1 }),
+    ).toBe("?r=limay&foo=1&flow=limay-010");
     expect(selectionSearch(params(qs), null)).toBe(
       "?foo=1&flow=limay-010&fs=2",
     );
@@ -139,13 +166,19 @@ describe("flow state", () => {
     expect(parseFlow(params("flow=Bad Id&fs=2"))).toEqual({
       section: null,
       speed: 1,
+      density: 1,
     });
     expect(parseFlow(params("flow=limay-010&fs=3"))).toEqual({
       section: "limay-010",
       speed: 1,
+      density: 1,
     });
     expect(
-      flowSearch(params("flow=x&fs=2&r=limay"), { section: null, speed: 2 }),
+      flowSearch(params("flow=x&fs=2&r=limay"), {
+        section: null,
+        speed: 2,
+        density: 1,
+      }),
     ).toBe("?r=limay");
   });
 });

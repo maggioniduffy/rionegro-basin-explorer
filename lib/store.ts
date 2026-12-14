@@ -1,5 +1,9 @@
 import { create } from "zustand";
-import { parseSectionId, type FlowSpeed } from "./flow/schema";
+import {
+  parseSectionId,
+  type FlowDensity,
+  type FlowSpeed,
+} from "./flow/schema";
 import type { Bbox } from "./data/schemas";
 import type { Picked } from "./map/picked";
 import type { FlowClass, Theme } from "./map/style";
@@ -108,6 +112,8 @@ interface MapState {
   flowSection: string | null;
   /** Playback multiplier (?fs=). */
   flowSpeed: FlowSpeed;
+  /** Particle count multiplier (?fd=). */
+  flowDensity: FlowDensity;
   /** Particles moving; not in the URL (starts paused under reduced motion). */
   flowPlaying: boolean;
   /** Fit the camera to the section once it has loaded. */
@@ -115,6 +121,7 @@ interface MapState {
   enterFlow: (id: string, opts?: { fit?: boolean }) => void;
   exitFlow: () => void;
   setFlowSpeed: (s: FlowSpeed) => void;
+  setFlowDensity: (density: FlowDensity) => void;
   setFlowPlaying: (playing: boolean) => void;
   /** The map is zoomed out past FLOW_MIN_ZOOM while flow mode is on; published by FlowController. */
   flowZoomedOut: boolean;
@@ -212,6 +219,7 @@ export const useMapStore = create<MapState>()((set) => ({
   setLayers: (patch) => set((s) => ({ layers: { ...s.layers, ...patch } })),
   flowSection: null,
   flowSpeed: 1,
+  flowDensity: 1,
   flowPlaying: false,
   flowFitPending: false,
   enterFlow: (id, opts) =>
@@ -222,6 +230,7 @@ export const useMapStore = create<MapState>()((set) => ({
     }),
   exitFlow: () => set({ flowSection: null, flowFitPending: false }),
   setFlowSpeed: (flowSpeed) => set({ flowSpeed }),
+  setFlowDensity: (flowDensity) => set({ flowDensity }),
   setFlowPlaying: (flowPlaying) => set({ flowPlaying }),
   flowZoomedOut: false,
   setFlowZoomedOut: (flowZoomedOut) => set({ flowZoomedOut }),

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FLOW_SPEEDS } from "./config";
+import { FLOW_DENSITIES, FLOW_SPEEDS } from "./config";
 
 /**
  * Shapes of the files written by pipeline/steps/flow-sections.ts into public/flow/<region>/.
@@ -88,6 +88,12 @@ export type FlowSpeed = (typeof FLOW_SPEEDS)[number];
 
 export function isFlowSpeed(x: unknown): x is FlowSpeed {
   return (FLOW_SPEEDS as readonly unknown[]).includes(x);
+}
+
+export type FlowDensity = (typeof FLOW_DENSITIES)[number];
+
+export function isFlowDensity(x: unknown): x is FlowDensity {
+  return (FLOW_DENSITIES as readonly unknown[]).includes(x);
 }
 
 const SECTION_ID = /^([a-z0-9-]+)-(\d{3})$/;

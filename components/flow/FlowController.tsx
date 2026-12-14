@@ -23,6 +23,7 @@ import {
   createFlowLayer,
   FLOW_BEFORE_ID,
   FLOW_LAYER_ID,
+  type FlowController as FlowLayerController,
 } from "@/lib/flow/layer";
 import type { FlowNetPub } from "@/lib/flow/net-pub-schema";
 import { distanceToTrackM, findSection } from "@/lib/flow/pick";
@@ -55,15 +56,25 @@ export function FlowController({
   const region = useRegion();
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);
+  const controllerRef = useRef<FlowLayerController | null>(null);
   const paddingRef = useRef(padding);
   useEffect(() => {
     reducedRef.current = reduced;
+    controllerRef.current?.setDensity(
+      reduced ? 1 : useMapStore.getState().flowDensity,
+    );
+  }, [reduced]);
+  useEffect(() => {
     paddingRef.current = padding;
-  });
+  }, [padding]);
 
   useEffect(() => {
     if (!map || !flowPaths(region)) return;
     const { layer, controller } = createFlowLayer();
+    controllerRef.current = controller;
+    controller.setDensity(
+      reducedRef.current ? 1 : useMapStore.getState().flowDensity,
+    );
     map.addLayer(layer, FLOW_BEFORE_ID);
 
     let current: {
@@ -258,11 +269,17 @@ export function FlowController({
 
     const unsubscribe = useMapStore.subscribe((s, prev) => {
       if (s.flowSpeed !== prev.flowSpeed) controller.setSpeed(s.flowSpeed);
+      if (s.flowDensity !== prev.flowDensity)
+        controller.setDensity(reducedRef.current ? 1 : s.flowDensity);
       if (s.flowPlaying !== prev.flowPlaying)
         controller.setPlaying(s.flowPlaying);
       if (s.flowSection === prev.flowSection) {
         // "Zoom back in" re-enters the same section: fit again without reloading it.
-        if (s.flowSection === current?.section.id && s.flowFitPending)
+        if (
+          s.flowSection === current?.section.id &&
+          s.flowFitPending &&
+          !prev.flowFitPending
+        )
           fitCurrent();
         return;
       }
@@ -276,6 +293,7 @@ export function FlowController({
     });
 
     return () => {
+      controllerRef.current = null;
       token++;
       unsubscribe();
       window.removeEventListener("keydown", onKey);

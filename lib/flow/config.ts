@@ -21,6 +21,9 @@ export const FLOW_REFERENCE_LENGTH_M = 4000;
 /** Playback multipliers offered in the UI. */
 export const FLOW_SPEEDS = [0.5, 1, 2, 4] as const;
 
+/** Particle count multipliers offered in the UI. */
+export const FLOW_DENSITIES = [1, 2, 4] as const;
+
 /** Flow mode starts below this zoom (a 4 km window fits at about z14). Provisional. */
 export const FLOW_MIN_ZOOM = 12;
 

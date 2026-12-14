@@ -11,6 +11,7 @@ import {
   createParticles,
   hashSeed,
   mulberry32,
+  resizeParticles,
   stepParticles,
 } from "@/lib/flow/particles";
 import type { FlowSection } from "@/lib/flow/schema";
@@ -67,6 +68,31 @@ describe("speedColor", () => {
 });
 
 describe("particles", () => {
+  it("grows and shrinks the track without losing existing particle state", () => {
+    const track = eastTrack();
+    const rng = mulberry32(42);
+    const state = createParticles(track, 32, rng);
+    stepParticles(state, track, 0.05, 4, rng);
+
+    const grown = resizeParticles(state, track, 64, rng);
+    expect(grown.count).toBe(64);
+    for (const key of ["s", "u", "age", "maxAge", "v", "trail"] as const) {
+      expect(grown[key].slice(0, state[key].length)).toEqual(state[key]);
+    }
+    expect(grown.head).toBe(state.head);
+    expect(grown.trailClock).toBe(state.trailClock);
+    for (let p = state.count; p < grown.count; p++) {
+      expect(grown.s[p]).toBeGreaterThan(0);
+      expect(grown.s[p]).toBeLessThan(track.length);
+      expect(Math.abs(grown.u[p]!)).toBeLessThanOrEqual(FLOW_U_LIMIT);
+    }
+    const shrunk = resizeParticles(grown, track, state.count, rng);
+    expect(shrunk.count).toBe(state.count);
+    for (const key of ["s", "u", "age", "maxAge", "v", "trail"] as const) {
+      expect(shrunk[key]).toEqual(state[key]);
+    }
+  });
+
   it("is deterministic and stays inside the section", () => {
     const track = eastTrack();
     const run = () => {

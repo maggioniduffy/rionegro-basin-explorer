@@ -9,7 +9,13 @@ import type { ScenarioSelector } from "./effluent/forecast";
 import { levelInputBounds } from "./effluent/inputs";
 import type { ParamLevels } from "./effluent/river";
 import type { Level } from "./effluent/schema";
-import { isFlowSpeed, parseSectionId, type FlowSpeed } from "./flow/schema";
+import {
+  isFlowDensity,
+  isFlowSpeed,
+  parseSectionId,
+  type FlowDensity,
+  type FlowSpeed,
+} from "./flow/schema";
 
 export type Selection =
   | { kind: "river"; id: string }
@@ -25,9 +31,10 @@ export const RIVER_PARAM = "r";
 export const STREAM_PARAM = "t";
 export const REACH_PARAM = "reach";
 export const SUBBASIN_PARAM = "s";
-/** Flow close-up (phase F1): ?flow=<section id>&fs=<speed multiplier>. */
+/** Flow close-up: ?flow=<section id>&fs=<speed multiplier>&fd=<particle multiplier>. */
 export const FLOW_PARAM = "flow";
 export const FLOW_SPEED_PARAM = "fs";
+export const FLOW_DENSITY_PARAM = "fd";
 /** Effluent mode (phase E1): ?ef=<reach id>[_<token>…]. */
 export const EF_PARAM = "ef";
 
@@ -97,37 +104,46 @@ export const sameSelection = (a: Selection | null, b: Selection | null) =>
 export interface FlowUrl {
   section: string | null;
   speed: FlowSpeed;
+  density: FlowDensity;
 }
 
 /**
- * Flow state from the URL. A section id that isn't one is dropped, and so is the speed with it;
- * a speed that isn't offered reads as 1.
+ * Flow state from the URL. A valid section id is required. Unsupported multipliers read as 1.
  */
 export function parseFlow(params: URLSearchParams): FlowUrl {
   const id = params.get(FLOW_PARAM);
-  if (id === null || !parseSectionId(id)) return { section: null, speed: 1 };
+  if (id === null || !parseSectionId(id))
+    return { section: null, speed: 1, density: 1 };
   const fs = Number(params.get(FLOW_SPEED_PARAM));
-  return { section: id, speed: isFlowSpeed(fs) ? fs : 1 };
+  const fd = Number(params.get(FLOW_DENSITY_PARAM));
+  return {
+    section: id,
+    speed: isFlowSpeed(fs) ? fs : 1,
+    density: isFlowDensity(fd) ? fd : 1,
+  };
 }
 
 /**
  * Query string for the flow state, keeping unrelated parameters (the selection's included).
- * fs is omitted at 1 and without a section. "" when none remain.
+ * fs and fd are omitted at 1 and without a section. "" when none remain.
  */
 export function flowSearch(current: URLSearchParams, flow: FlowUrl): string {
   const next = new URLSearchParams(current);
   next.delete(FLOW_PARAM);
   next.delete(FLOW_SPEED_PARAM);
+  next.delete(FLOW_DENSITY_PARAM);
   if (flow.section) {
     next.set(FLOW_PARAM, flow.section);
     if (flow.speed !== 1) next.set(FLOW_SPEED_PARAM, String(flow.speed));
+    if (flow.density !== 1) next.set(FLOW_DENSITY_PARAM, String(flow.density));
   }
   const qs = next.toString();
   return qs ? `?${qs}` : "";
 }
 
 export const sameFlow = (a: FlowUrl, b: FlowUrl) =>
-  a.section === b.section && (a.section === null || a.speed === b.speed);
+  a.section === b.section &&
+  (a.section === null || (a.speed === b.speed && a.density === b.density));
 
 /**
  * What the user changed from the config's defaults; an absent key means "the default", so a

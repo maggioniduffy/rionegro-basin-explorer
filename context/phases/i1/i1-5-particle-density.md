@@ -8,3 +8,10 @@
       labels in EN and ES. Resizing must reallocate the `ParticleState` buffers in `lib/flow/particles.ts` without
       restarting the section. Measure fps at 4× on a mid laptop before choosing the top option, and drop it if it goes
       below ~50 fps. With reduced motion, keep the default.
+
+  **Done in code (2026-12-14).** 1× / 2× / 4× control below the playback row, `flowDensity` in the store, `fd` in the
+  URL; resizing keeps the live particles in track and network mode. CPU per frame (simulation plus vertex building,
+  Node 24 on a Ryzen 5 4600H, no GPU): track 1.2 / 2.5 / 5.0 ms, network 0.5 / 1.1 / 2.2 ms.
+
+  **Owner check (open).** In flow mode at 4×, in a river section and in a lake: at least ~50 fps, else drop 4×. Also
+  look at the extra row on a phone, in EN and ES.

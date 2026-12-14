@@ -356,6 +356,8 @@
       "pause": "Pausar",
       "speed": "Velocidad de reproducción",
       "speedOption": "{speed}×",
+      "density": "Densidad de partículas",
+      "densityOption": "{density}×",
       "upstream": "Aguas arriba",
       "downstream": "Aguas abajo",
       "exit": "Salir de la vista de flujo"
