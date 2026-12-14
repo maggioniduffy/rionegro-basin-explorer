@@ -36,13 +36,13 @@ export const EFFLUENT_COLORS: Record<
 > = {
   dark: {
     exceeds: "#ff3b30",
-    within: "#b4bac4",
+    within: "#34d399",
     outfall: "#ff3b30",
     outfallStroke: "#f8fafc",
   },
   light: {
     exceeds: "#d6291c",
-    within: "#6b7280",
+    within: "#059669",
     outfall: "#d6291c",
     outfallStroke: "#f8fafc",
   },
