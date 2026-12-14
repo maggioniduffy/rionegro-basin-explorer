@@ -26,6 +26,13 @@ export const REGION_IDS = [
 
 export type RegionId = (typeof REGION_IDS)[number];
 
+/** Paused by the owner on 2026-12-14 until the Limay flow is settled.
+ * Remove a slug to turn its flow view back on.
+ */
+export const PAUSED_FLOW_RIVERS: Readonly<
+  Partial<Record<RegionId, readonly string[]>>
+> = { nqn: ["neuquen", "negro"] };
+
 /**
  * The fallback for code that needs some region and has none to read (React context default,
  * shared map constants, the OG alt). Never a URL's region: an unknown path is a 404.

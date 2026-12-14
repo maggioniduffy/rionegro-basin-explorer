@@ -40,6 +40,17 @@ All 14 previously published older nets and all nine WP-T4b candidates still pass
 changes from tail trimming on those passes. The older saved limay-055 rejects while both matched
 raster replays pass, so the paired replay shows no verdict change from the trim.
 
+## Self-hosted application fonts (2026-12-14)
+
+WP-FONTS serves Instrument Sans, JetBrains Mono and Instrument Serif from
+checked-in WOFF2 files so builds work independently of the Google Fonts API.
+The root layout retains the existing font variables and swaps in preloaded
+Latin faces for the same weights. JetBrains Mono's Greek subset loads on
+demand and covers θ in the effluent model assumptions. The fallback faces
+retain the system fonts and metric overrides previously emitted by Next.
+See [Application fonts](../pipeline/SOURCES.md#application-fonts-2026-12-14)
+for the exact files and licences.
+
 ## I1.T geometric course ends (2026-12-14)
 
 WP-T4c lets the publish gate enter or leave a directed branch at its closest point to a course
@@ -51,6 +62,13 @@ Limay 005's source projects to chainage 616.1 m even though the same branch pass
 from the start station. The geometric walk links its ends over 5,783.6 m with zero connectors.
 The nine WP-T4b nets now all publish locally. Of the 35 older nets, the same 14 pass and the
 same 21 fail. Older Limay 068 now clears the endpoint check and still fails for its directed cycle.
+
+## I1 temporary flow-view pause (2026-12-14)
+
+The owner paused the Río Neuquén and Río Negro flow views until the Limay
+flow is settled. The app omits these two river slugs from the `nqn` flow
+index. Remove `neuquen` and `negro` from `PAUSED_FLOW_RIVERS` at the end of
+the phase to restore their flow views.
 
 ## I1.T dark water and network continuity (2026-12-14)
 

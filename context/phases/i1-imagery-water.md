@@ -57,6 +57,7 @@ Order: I1.T before I1.7; I1.2 needs I1.1 (done); I1.3 follows I1.2; I1.5 and I1.
 
 ## Done when
 
+- Lift the Río Neuquén and Río Negro flow-view pause once the Limay flow is settled.
 - Probe: HTML for a known section; cached rerun; pipeline output unchanged on a done section.
 - Tuning: per-case metrics table before/after recorded in DECISSIONS.md; remote rerun reports pass
   `flow-net-publish` checks.
