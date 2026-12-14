@@ -36,7 +36,7 @@ def test_island_gives_two_parallel_edges():
     width_m = width_grid(ndimage.distance_transform_edt(water) * res, res)
     sk = skeletonize(np.pad(water, 40, mode="edge"))[40:-40, 40:-40]
     G = build_multigraph(sk)
-    clean_graph(G, res, width_m, Guards(), NC)
+    clean_graph(G, res, width_m, water, Guards(), NC)
     junctions = [n for n in G.nodes if G.degree(n) == 3]
     assert len(junctions) == 2
     u, v = junctions
@@ -194,6 +194,45 @@ def test_dead_end_far_from_both_course_ends_is_still_dropped():
     net = _tail_network(65)
     assert not net.branches and not net.nodes
     assert net.stats["deadEndsDropped"]["count"] == 1
+
+
+def _side_arm_network(first, last, height, rejoins):
+    t = Affine(10, 0, 0, 0, -10, 0)
+    water = np.zeros((60, 140), dtype=bool)
+    water[35:40] = True
+    row = 37 - height
+    water[row:38, first] = True
+    water[row, first:last + 1] = True
+    if rejoins:
+        water[row:38, last] = True
+    course = np.array([[5.0, -375.0], [1395.0, -375.0]])
+    stack = SimpleNamespace(grid=SimpleNamespace(transform=t), course_xy=course,
+                            dem=np.full(water.shape, np.nan))
+    wr = SimpleNamespace(water=water, channel=water, zone=np.zeros_like(water), reservoirs=[],
+                         edt_m=ndimage.distance_transform_edt(water) * 10)
+    return network.build_network(SimpleNamespace(network=NC, resolution_m=10), stack, wr)
+
+
+def test_thin_long_side_arm_rejoins_and_is_flagged_narrow():
+    net = _side_arm_network(30, 100, 12, rejoins=True)
+    arms = [b for b in net.branches if b.narrow]
+    assert len(arms) == 1 and arms[0].length_m > 800
+    parallel = [b for b in net.branches if (b.from_node, b.to_node) == (arms[0].from_node, arms[0].to_node)]
+    assert len(parallel) == 2
+    assert math.isclose(sum(b.share for b in parallel), 1)
+    assert net.stats["parallelArms"] == 1 and net.stats["cycles"] == 0
+
+
+def test_tiny_thin_loop_beside_wide_channel_is_dropped():
+    net = _side_arm_network(65, 73, 4, rejoins=True)
+    assert len(net.branches) == 1 and not net.branches[0].narrow
+    assert net.stats["parallelArms"] == 0
+
+
+def test_dangling_thin_spur_is_dropped():
+    net = _side_arm_network(30, 100, 12, rejoins=False)
+    assert len(net.branches) == 1 and not net.branches[0].narrow
+    assert net.stats["droppedNarrow"] == 1
 
 
 def test_course_stub_across_a_dry_gap_is_kept_by_a_connector():

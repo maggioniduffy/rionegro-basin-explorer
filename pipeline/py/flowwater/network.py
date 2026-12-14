@@ -277,9 +277,42 @@ def _side_has_protected(G, start, guards: Guards) -> bool:
                for n in nx.node_connected_component(G, start))
 
 
-def narrow_pass(G, width_m, guards: Guards, nc: NetworkConfig) -> int:
-    """Remove edges with a median width under minBranchWidthM, narrowest first, unless the edge is
-    a bridge with protected free ends on both sides (then it is kept and flagged narrow)."""
+def _enclosed_land_width_m(G, u, v, path, water, res_m) -> float | None:
+    """Width of the widest dry patch between a branch and its shortest alternate route.
+
+    Return None for a bridge. The alternate route may include several branches.
+    """
+    def shortest_edge(edges):
+        return min(edges.values(), key=lambda d: path_len_m(d["path"], res_m))
+
+    try:
+        alternate = nx.shortest_path(
+            G, v, u, weight=lambda _a, _b, edges: path_len_m(shortest_edge(edges)["path"], res_m),
+        )
+    except nx.NetworkXNoPath:
+        return None
+
+    parts = [path]
+    for a, b in itertools.pairwise(alternate):
+        parts.append(_oriented(shortest_edge(G[a][b]), a))
+    ring = np.concatenate(parts)
+    polygon = Polygon(ring[:, ::-1])
+    if not polygon.is_valid:
+        polygon = polygon.buffer(0)
+    if polygon.is_empty:
+        return 0.0
+    c0, r0, c1, r1 = polygon.bounds
+    rows = np.arange(max(0, math.ceil(r0)), min(water.shape[0], math.floor(r1) + 1))
+    cols = np.arange(max(0, math.ceil(c0)), min(water.shape[1], math.floor(c1) + 1))
+    dry = ~water[np.ix_(rows, cols)] & shapely.contains_xy(polygon, cols[None, :], rows[:, None])
+    if not dry.any():
+        return 0.0
+    radius_px = float(ndimage.distance_transform_edt(np.pad(dry, 1)).max())
+    return (2 * radius_px - 1) * res_m
+
+
+def narrow_pass(G, res_m, width_m, water, guards: Guards, nc: NetworkConfig) -> int:
+    """Keep narrow bridges between protected ends and arms enclosing resolved land."""
     narrow = []
     for u, v, k, d in G.edges(keys=True, data=True):
         w = float(np.median(path_widths(d["path"], width_m)))
@@ -289,10 +322,12 @@ def narrow_pass(G, width_m, guards: Guards, nc: NetworkConfig) -> int:
     for _, u, v, k in sorted(narrow):
         d = G.edges[u, v, k]
         G.remove_edge(u, v, k)
-        if nx.has_path(G, u, v):
-            removed += 1
-            continue
-        if _side_has_protected(G, u, guards) and _side_has_protected(G, v, guards):
+        land_width = _enclosed_land_width_m(G, u, v, _oriented(d, u), water, res_m)
+        if land_width is None:
+            keep = _side_has_protected(G, u, guards) and _side_has_protected(G, v, guards)
+        else:
+            keep = land_width >= nc.min_branch_width_m
+        if keep:
             G.add_edge(u, v, key=k, **d)
             G.edges[u, v, k]["narrow"] = True
         else:
@@ -312,7 +347,7 @@ def drop_small_components(G, res_m, guards: Guards, nc: NetworkConfig) -> int:
     return n
 
 
-def clean_graph(G, res_m, width_m, guards: Guards, nc: NetworkConfig) -> dict:
+def clean_graph(G, res_m, width_m, water, guards: Guards, nc: NetworkConfig) -> dict:
     """Prune to a fixed point; returns the counters of the QA."""
     st = {"prunedSpurs": 0, "droppedNarrow": 0, "droppedComponents": 0}
     normalize(G)
@@ -325,7 +360,7 @@ def clean_graph(G, res_m, width_m, guards: Guards, nc: NetworkConfig) -> dict:
             changed += n
             if not n:
                 break
-        n = narrow_pass(G, width_m, guards, nc)
+        n = narrow_pass(G, res_m, width_m, water, guards, nc)
         normalize(G)
         st["droppedNarrow"] += n
         changed += n
@@ -995,7 +1030,7 @@ def build_network(cfg: Config, stack: Stack, wr: WaterResult) -> Network:
     guards = _guards(stack, wr, nc, res)
 
     G = build_multigraph(skeletonise(wr.channel, wr.water))
-    st = clean_graph(G, res, width_m, guards, nc)
+    st = clean_graph(G, res, width_m, wr.water, guards, nc)
     assign_ports(G, wr.reservoirs, guards, t, nc)
     is_border = lambda p: _is_terminal(p, shape, t, stack.course_xy, nc)
     st["trimmedTails"] = _trim_course_tails(G, course, t, res, 2 * nc.cover_tol_m, is_border)

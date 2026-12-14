@@ -505,7 +505,11 @@ section; F3 (the particle engine) will read this network to follow braided arms 
   `insideWater` (share of channel vertices on water) and `f1InsideWater` (the same for the F1 course));
   `inputsHash`, `out` (`netBytes`, `qaBytes`). A contract invariant that fails (unknown reference, array lengths, shares not
   summing to 1) makes that section an `error` and the run exits 1.
-- **Network details (F3.1).** After graph cleaning, a branch running past a course end can be cut at its closest
+- **Network details (F3.1).** When a narrow branch rejoins the network, compare it with the shortest
+  alternate route between its junctions. Keep and flag the branch as narrow if the enclosed dry land
+  is at least `minBranchWidthM` wide at its widest point. Both routes can span multiple skeleton
+  edges. This preserves side arms around resolved islands and drops loops that hug the same channel.
+  Narrow bridges between protected ends are still kept. After graph cleaning, a branch running past a course end can be cut at its closest
   point to that end within the existing terminal tolerance (`2 × coverTolM`). This moves the dangling end
   onto a terminal and keeps the branch between the course ends. Grid-border ends and reservoir ports are
   already anchored. A course-following stub (a free end inside the grid whose branch has at least

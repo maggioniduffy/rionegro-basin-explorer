@@ -115,3 +115,9 @@
     by counting the course length of crossed reservoirs. Limay 000 still rejects. Its remaining
     short branch ends before the course exit, and its course misses the detected reservoir polygon.
     The local probe HTMLs under `data/work/nqn/wp-t4d/` are ready for owner review.
+  - Owner check of the WP-T4d pages (2026-12-14): 007 and 009 **passed**; 003 "miss left branches": the thin
+    side arm is in the mask and `narrow_pass` drops it (median width 18 m < `minBranchWidthM` 30). Next: WP-T4e.
+  - WP-T4e (`f3.6.0`, DECISSIONS) keeps narrow arms that enclose resolved dry land. The cached Limay 003
+    upper-left arm rejoins the main channel in the new graph. Its smaller arc still has a free skeleton tip.
+    All 51 paired publish verdicts are unchanged. The side-by-side pages under `data/work/nqn/wp-t4e/`
+    are ready for owner review.

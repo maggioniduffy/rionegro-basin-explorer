@@ -4,6 +4,21 @@ Dated decisions made while working through [PLAN.md](PLAN.md), with the figures 
 behind them. When a choice revises an earlier one, the entry that changes it says so.
 The standing architecture decisions stay in PLAN.md; data licenses are in `pipeline/SOURCES.md`.
 
+## I1.T narrow side arms (2026-12-14)
+
+WP-T4e (`f3.6.0`) keeps a narrow branch when it and the shortest alternate route enclose dry
+land at least `minBranchWidthM` wide. The width is the diameter at the widest dry point, measured
+on the existing water mask. At 10 m resolution the current 30 m cutoff rejects single-pixel
+separations. The four recovered arms enclose dry land 46.6–295.3 m wide and survive at
+20, 30, and 40 m. At 50 m the Limay 076 arm is lost, and at 55 m the older Limay 068 arm is lost too.
+The synthetic loop around a 10 m strip survives at 10 m and is dropped from 20 m up.
+
+The paired replays recovered 1.128 km in Limay 003, 0.450 km in the older Limay 068,
+0.146 km in the older Limay 076, and 1.066 km in the WP-T4b Limay 102. All 51 paired publish
+verdicts agree and all networks have zero cycles. The small Limay 003 arc has a free skeleton
+tip around 67 m from the nearest distinct skeleton segment, with dry pixels between them.
+It remains disconnected.
+
 ## I1.T course tails and reservoir crossings (2026-12-14)
 
 WP-T4d (`f3.5.0`) moves dangling channel tips onto the closest point to a course end within the
