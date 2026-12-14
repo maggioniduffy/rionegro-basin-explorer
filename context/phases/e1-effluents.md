@@ -156,6 +156,8 @@ screening model and no monitoring data, ML would only learn the model back.
 
 ## Follow-ups
 
+- Owner, 2026-12-14: the plume within the limits is green, not grey (bluish green, so it stays apart from the red
+  for colour-blind readers). Mentions of grey above predate this.
 - Effluent BOD/coliform values for Bajo Grande are not public: the panel defaults to the permit limit
   ("compliance scenario") and leaves them editable.
 - No dissolved-oxygen objective in Córdoba's rules: 5 mg/L is an explicit, editable assumption.
