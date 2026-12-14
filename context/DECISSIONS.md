@@ -19,6 +19,20 @@ verdicts agree and all networks have zero cycles. The small Limay 003 arc has a 
 tip around 67 m from the nearest distinct skeleton segment, with dry pixels between them.
 It remains disconnected.
 
+## I1.2–I1.4 Aerial imagery and closer zoom (2026-12-14)
+
+The Río Negro basin map layers the public IGN `mosaicos_vuelos` orthomosaics above
+EOxCloudless. The photos fade in from z13 to z14 and stop requesting new levels at
+WMTS z18, near the sharpness limit in the I1.1 samples. The main map goes to z15.
+Flow goes to z17 only on sections with opaque photos along their published course.
+Other sections keep the z14.5 flow limit, including uncovered members of a shared
+lake net. The camera eases back within the new limit when a gesture ends or the
+user steps to an uncovered section.
+
+HydroRIVERS lines fade between z14 and z16 in Río Negro. IGN detail lines,
+lake shores and the published flow channels stay visible. Córdoba keeps its z13
+map and z14.5 flow limits. The tile service provides no acquisition dates.
+
 ## I1.T course tails and reservoir crossings (2026-12-14)
 
 WP-T4d (`f3.5.0`) moves dangling channel tips onto the closest point to a course end within the

@@ -28,6 +28,7 @@ import {
   reachLayerId,
   PROVINCE_LAYER_ID,
   BASEMAP_LAYER_ID,
+  BASE_REVEAL,
   IMAGERY_LAYER_ID,
   reachFeatureSelection,
   reachOrder,
@@ -181,6 +182,34 @@ describe("buildStyle with the province outline (cba)", () => {
   const nqn = buildStyle({ ...options, region: "nqn" });
   const index = (style: typeof cba, id: string) =>
     style.layers.findIndex((l) => l.id === id);
+
+  it("draws nqn aerial photos directly above EOX and below the mask and lines", () => {
+    const imageryUrl = "https://example.test/{z}/{x}/{y}.jpg";
+    const satellite = buildStyle({ ...options, region: "nqn", imageryUrl });
+    const aerial = index(satellite, "ign-aerial");
+    expect(aerial).toBe(index(satellite, IMAGERY_LAYER_ID) + 1);
+    expect(aerial).toBeLessThan(index(satellite, maskLayerId(0)));
+    expect(aerial).toBeLessThan(index(satellite, IGN_DETAIL_LAYER_ID));
+    expect(satellite.layers[aerial]).toMatchObject({
+      source: "ign-aerial",
+      minzoom: 13,
+      layout: { visibility: "none" },
+      paint: { "raster-opacity": 0 },
+    });
+    expect(satellite.sources["ign-aerial"]).toMatchObject({
+      type: "raster",
+      tileSize: 256,
+      minzoom: 13,
+      maxzoom: 18,
+    });
+    expect(BASE_REVEAL).toContainEqual([
+      "ign-aerial",
+      "raster-opacity",
+      ["interpolate", ["linear"], ["zoom"], 13, 0, 14, 1],
+    ]);
+    expect(cba.sources["ign-aerial"]).toBeUndefined();
+    expect(index(cba, "ign-aerial")).toBe(-1);
+  });
 
   it("draws Córdoba's boundary above the mask and under the rivers, valid style", () => {
     expect(validateStyleMin(cba)).toEqual([]);

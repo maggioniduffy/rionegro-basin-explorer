@@ -1,5 +1,6 @@
 import cbaMap from "@/regions/cba/map.config.json";
 import nqnMap from "@/regions/nqn/map.config.json";
+import nqnAerial from "@/regions/nqn/imagery.config.json";
 import { DEFAULT_REGION, type RegionId } from "@/regions";
 
 /** Each region's regions/<id>/map.config.json, shared with the pipeline; see its $comment. */
@@ -84,6 +85,10 @@ export function tilePaths(region: RegionId, versions = TILES_VERSIONS) {
 
 /** EOX Sentinel-2 tiles are ~10 m imagery; above this MapLibre overzooms. */
 export const IMAGERY_MAXZOOM = 15;
+export const EOX_TILE_URL =
+  "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg";
+export const EOX_CREDIT =
+  "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)";
 /**
  * The "Mapa" base is relief only, no towns, roads, rivers or land cover (owner, 2026-10-13):
  * MapLibre shades the AWS Open Data Terrain Tiles (Tilezen, terrarium encoding) over a plain
@@ -96,5 +101,12 @@ export const BASEMAP_MAXZOOM = 12;
 /** Required credit for the sources under the basins (joerd docs/attribution.md), verbatim. */
 export const BASEMAP_CREDIT =
   "United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration";
-/** HydroRIVERS is 15 arc-second data; closer than this the lines drift off the imagery. */
-export const MAP_MAXZOOM = 13;
+/** The aerial overlay makes a closer view useful in the Río Negro basin. */
+export const MAP_MAXZOOM = 15;
+export const mapMaxZoom = (region: RegionId) =>
+  aerialImageryFor(region) ? MAP_MAXZOOM : 13;
+
+export const aerialImageryFor = (region: RegionId) =>
+  region === "nqn" ? nqnAerial : null;
+
+export const AERIAL_IMAGERY_ID = "ign-aerial";

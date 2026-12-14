@@ -33,7 +33,7 @@ export const RESERVOIR_FLOW_MIN_ZOOM = 9;
 /** Zoom range over which the particle layer fades in at the active flow minimum. */
 export const FLOW_FADE_ZOOMS = 0.5;
 
-/** Map max zoom while flow mode is on (owner decision F1; 13 is restored on exit). */
+/** Flow camera limit on sections without verified aerial imagery. */
 export const FLOW_MAXZOOM = 14.5;
 
 /** Longest a particle lives before it respawns, in seconds. Provisional. */

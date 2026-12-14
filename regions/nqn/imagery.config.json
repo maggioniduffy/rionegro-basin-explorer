@@ -1,0 +1,7 @@
+{
+  "url": "https://imagenes.ign.gob.ar/geoserver/gwc/service/wmts/rest/mosaicos_vuelos/default/EPSG:3857/EPSG:3857:{z}/{y}/{x}?format=image/png",
+  "attribution": "FUENTE: Instituto Geográfico Nacional de la República Argentina",
+  "minZoom": 13,
+  "fullOpacityZoom": 14,
+  "maxTileZoom": 18
+}
