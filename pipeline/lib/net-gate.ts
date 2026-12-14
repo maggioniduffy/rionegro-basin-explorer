@@ -7,7 +7,7 @@ import type { FlowNet } from "../../lib/flow/net-schema";
 import { distanceM } from "./piece-rank";
 
 export interface EndsLinkedOpts {
-  /** A start must have s <= endTolM and a sink s >= courseLengthM - endTolM, m. */
+  /** Metres from the course ends, measured by node chainage or branch proximity. */
   endTolM: number;
   minInsideWater: number;
   maxConnectorShare: number;
@@ -30,6 +30,14 @@ export interface EndsLinkedResult {
   reason: string | null;
   /** Reservoir pass-through edges left out because they would close a cycle. */
   skippedReservoirEdges: number;
+}
+
+type Point = readonly [number, number];
+type Branch = FlowNet["branches"][number];
+
+export interface CourseEnds {
+  start?: Point;
+  end?: Point;
 }
 
 /** Nodes where flow enters: sources and reservoir outlets. */
@@ -61,11 +69,66 @@ function better(a: State, b: State): boolean {
   return a.connectorM < b.connectorM;
 }
 
-function branchLengthM(lon: number[], lat: number[]): number {
-  let total = 0;
-  for (let i = 1; i < lon.length; i++)
-    total += distanceM([lon[i - 1]!, lat[i - 1]!], [lon[i]!, lat[i]!]);
-  return total;
+function interpolate(values: number[], at: number): number {
+  const i = Math.floor(at);
+  const a = values[i]!;
+  return a + ((values[i + 1] ?? a) - a) * (at - i);
+}
+
+function pointAt(b: Branch, at: number): Point {
+  return [interpolate(b.lon, at), interpolate(b.lat, at)];
+}
+
+/** Fractional vertex index of the closest point on the directed polyline. */
+function closestWithin(b: Branch, point: Point | undefined, tolerance: number) {
+  if (!point) return undefined;
+  const lonScale = Math.cos((point[1] * Math.PI) / 180);
+  let nearest = Infinity;
+  let at: number | undefined;
+  for (let i = 0; i < b.lon.length - 1; i++) {
+    const dx = (b.lon[i + 1]! - b.lon[i]!) * lonScale;
+    const dy = b.lat[i + 1]! - b.lat[i]!;
+    const x = (point[0] - b.lon[i]!) * lonScale;
+    const y = point[1] - b.lat[i]!;
+    const squared = dx * dx + dy * dy;
+    const t =
+      squared > 0 ? Math.max(0, Math.min(1, (x * dx + y * dy) / squared)) : 0;
+    const distance = distanceM(point, pointAt(b, i + t));
+    if (distance < nearest) {
+      nearest = distance;
+      at = i + t;
+    }
+  }
+  return nearest <= tolerance ? at : undefined;
+}
+
+function follow(
+  state: State,
+  branch: Branch,
+  start: number,
+  end: number,
+): State {
+  if (start >= end) return state;
+  let length = 0;
+  let minHalfWidthM = state.minHalfWidthM;
+  for (let i = Math.floor(start); i < end; i++) {
+    const a = Math.max(i, start);
+    const b = Math.min(i + 1, end);
+    length += distanceM(pointAt(branch, a), pointAt(branch, b));
+    if (branch.kind === "channel") {
+      minHalfWidthM = Math.min(
+        minHalfWidthM,
+        interpolate(branch.halfWidthM, a),
+        interpolate(branch.halfWidthM, b),
+      );
+    }
+  }
+  return {
+    ...state,
+    lengthM: state.lengthM + length,
+    connectorM: state.connectorM + (branch.kind === "connector" ? length : 0),
+    minHalfWidthM,
+  };
 }
 
 /**
@@ -100,6 +163,18 @@ function topoOrder(
 export function endsLinked(
   net: FlowNet,
   opts: EndsLinkedOpts,
+  course?: CourseEnds,
+): EndsLinkedResult {
+  const byNode = findLinked(net, opts);
+  return byNode.linked || (!course?.start && !course?.end)
+    ? byNode
+    : findLinked(net, opts, course);
+}
+
+function findLinked(
+  net: FlowNet,
+  opts: EndsLinkedOpts,
+  course?: CourseEnds,
 ): EndsLinkedResult {
   const fail = (reason: string, skipped = 0): EndsLinkedResult => ({
     linked: false,
@@ -142,65 +217,77 @@ export function endsLinked(
     kept = next;
   }
   const skipped = virtual.length - kept.length;
+  const onBranch = course
+    ? net.branches.map((branch) => ({
+        start: closestWithin(branch, course.start, opts.endTolM),
+        end: closestWithin(branch, course.end, opts.endTolM),
+      }))
+    : [];
 
   // Best state per node, relaxed in topological order.
   const best = new Map<string, State>();
-  const seed = (id: string) =>
-    best.set(id, {
-      from: id,
-      lengthM: 0,
-      connectorM: 0,
-      minHalfWidthM: Infinity,
-      viaReservoirs: 0,
-    });
-  for (const n of startNodes(net)) if (n.s <= opts.endTolM) seed(n.id);
+  const seed = (id: string): State => ({
+    from: id,
+    lengthM: 0,
+    connectorM: 0,
+    minHalfWidthM: Infinity,
+    viaReservoirs: 0,
+  });
+  for (const n of startNodes(net))
+    if (n.s <= opts.endTolM) best.set(n.id, seed(n.id));
   // A reservoir that starts at the course start feeds its outlets.
   const endNodes = new Set<string>();
   for (const r of net.reservoirs) {
     if (!r.sRange) continue;
-    if (r.sRange[0] <= opts.endTolM) for (const o of r.outlets) seed(o.node);
+    if (r.sRange[0] <= opts.endTolM)
+      for (const o of r.outlets) best.set(o.node, seed(o.node));
     if (r.sRange[1] >= net.courseLengthM - opts.endTolM)
       for (const inlet of r.inlets) endNodes.add(inlet);
   }
-  if (best.size === 0)
+  if (best.size === 0 && !onBranch.some((entry) => entry.start !== undefined))
     return fail("no start within the course start tolerance", skipped);
 
+  const finish: { best?: { to: string; state: State } } = {};
+  const considerEnd = (to: string, state: State) => {
+    if (state.lengthM > 0 && (!finish.best || better(state, finish.best.state)))
+      finish.best = { to, state };
+  };
+  const relax = (to: string, state: State) => {
+    const old = best.get(to);
+    if (!old || better(state, old)) best.set(to, state);
+  };
   for (const id of topo.order) {
     const cur = best.get(id);
-    if (!cur) continue;
     for (const e of out.get(id) ?? []) {
-      let next: State;
       if (e.branch === null) {
-        next = { ...cur, viaReservoirs: cur.viaReservoirs + 1 };
-      } else {
-        const b = net.branches[e.branch]!;
-        const len = branchLengthM(b.lon, b.lat);
-        next = {
-          from: cur.from,
-          lengthM: cur.lengthM + len,
-          connectorM: cur.connectorM + (b.kind === "connector" ? len : 0),
-          minHalfWidthM:
-            b.kind === "connector"
-              ? cur.minHalfWidthM
-              : Math.min(cur.minHalfWidthM, ...b.halfWidthM),
-          viaReservoirs: cur.viaReservoirs,
-        };
+        if (cur) relax(e.to, { ...cur, viaReservoirs: cur.viaReservoirs + 1 });
+        continue;
       }
-      const old = best.get(e.to);
-      if (!old || better(next, old)) best.set(e.to, next);
+      const branch = net.branches[e.branch]!;
+      const last = branch.lon.length - 1;
+      const { start, end } = onBranch[e.branch] ?? {};
+      if (cur) {
+        if (end !== undefined) considerEnd(e.to, follow(cur, branch, 0, end));
+        relax(e.to, follow(cur, branch, 0, last));
+      }
+      if (start !== undefined) {
+        const entry = seed(id);
+        if (end !== undefined && start < end)
+          considerEnd(e.to, follow(entry, branch, start, end));
+        relax(e.to, follow(entry, branch, start, last));
+      }
     }
   }
 
-  let top: { to: string; state: State } | null = null;
   for (const n of net.nodes) {
     const isEnd =
       (n.kind === "sink" && n.s >= net.courseLengthM - opts.endTolM) ||
       endNodes.has(n.id);
     if (!isEnd) continue;
     const st = best.get(n.id);
-    if (st && st.lengthM > 0 && (!top || better(st, top.state)))
-      top = { to: n.id, state: st };
+    if (st) considerEnd(n.id, st);
   }
+  const top = finish.best;
   if (!top)
     return fail("no path from the course start to a sink at its end", skipped);
 

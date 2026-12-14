@@ -4,6 +4,18 @@ Dated decisions made while working through [PLAN.md](PLAN.md), with the figures 
 behind them. When a choice revises an earlier one, the entry that changes it says so.
 The standing architecture decisions stay in PLAN.md; data licenses are in `pipeline/SOURCES.md`.
 
+## I1.T geometric course ends (2026-12-14)
+
+WP-T4c lets the publish gate enter or leave a directed branch at its closest point to a course
+end station within the existing 150 m tolerance. The walk counts only the branch span it
+traverses. A lake group uses the first member's start and the last member's end station. Valid
+node- and reservoir-based paths still qualify under the existing checks.
+
+Limay 005's source projects to chainage 616.1 m even though the same branch passes about 17 m
+from the start station. The geometric walk links its ends over 5,783.6 m with zero connectors.
+The nine WP-T4b nets now all publish locally. Of the 35 older nets, the same 14 pass and the
+same 21 fail. Older Limay 068 now clears the endpoint check and still fails for its directed cycle.
+
 ## I1.T dark water and network continuity (2026-12-14)
 
 WP-T4a (`3bbd5cc`) protects free ends at a grid border or near a course end. It extends the

@@ -558,7 +558,7 @@ F3.2 (`nqn` only for now): publishes the finished `flow-net/1` networks of `pipe
 `flow-net-pub/1` files for the F3 particle engine. `--region` is required.
 
 - **Inputs.** `data/work/<id>/flow-water/report.json` (the candidates: sections with an `inputsHash` and no
-  `error`), their `out/<sectionId>.net.json`, `public/flow/<id>/index.json`, and
+  `error`), their `out/<sectionId>.net.json`, `public/flow/<id>/index.json`, the section files' stations, and
   `regions/<id>/flow-net-publish.config.json` (`shareTol`, `minReservoirCoverage`, `endsLinked`, `maxTotalBytes`).
 - **QA gate.** A section is rejected, with a reason in the report, if: the net fails `flowNetSchema`;
   `qa.cycles` is not 0; the attribution lacks "Contains modified Copernicus Sentinel data" or "Copernicus
@@ -572,7 +572,10 @@ F3.2 (`nqn` only for now): publishes the finished `flow-net/1` networks of `pipe
   not IGN). Tried first; IGN `qa.wetCourseCoverage` is reported per section and never required. It passes when a
   directed path through the branches runs from a start (source or reservoir outlet, or an outlet of a reservoir
   whose `sRange` starts within `endTolM`) with `s <= endTolM` to a `sink` with `s >= courseLengthM - endTolM` (or
-  to an inlet of a reservoir whose `sRange` ends within `endTolM` of the course end). Reservoirs are crossed from
+  to an inlet of a reservoir whose `sRange` ends within `endTolM` of the course end). The walk can also start
+  or finish at the closest point on a directed branch within `endTolM` of the first or last course
+  station. For a lake group, these stations come from the first and last member sections. Only
+  the length traversed in the direction of flow counts. Reservoirs are crossed from
   each inlet to each outlet at zero length, not a connector (a pass-through edge that would close a cycle is
   skipped). Among such paths the one with the widest bottleneck (min `halfWidthM`) is taken, and it needs
   connector length share <= `maxConnectorShare`, length >= `minPathRatio` x `courseLengthM`, and `qa.insideWater`
